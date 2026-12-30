@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import stat
 import sys
 import tarfile
 
@@ -24,17 +25,24 @@ def content_digest(archive):
             if member.isdir():
                 continue
             require(name != '.' and (member.isfile() or member.issym()), 'Regular input or symlink ' + name)
-            require(member.mode & ~0o777 == 0, 'Original input permissions ' + name)
+            permissions = stat.S_IMODE(member.mode)
+            types = (0, stat.S_IFREG, stat.S_IFLNK) if member.issym() else (0, stat.S_IFREG)
+            require(permissions & ~0o777 == 0 and
+                    member.mode in tuple(kind | permissions for kind in types),
+                    'Original input permissions and type ' + name)
             sha = hashlib.sha256()
             if member.issym():
                 kind = 'symlink'
+                # Linux extracts symlinks with 0777 permissions. Gitiles
+                # may encode the header as 100644 while retaining type=link.
+                permissions = 0o777
                 sha.update(member.linkname.encode('utf-8', 'surrogateescape'))
             else:
                 kind = 'file'
                 with stream.extractfile(member) as data:
                     while chunk := data.read(4 * 1024 * 1024):
                         sha.update(chunk)
-            rows.append([name, kind, member.mode, sha.hexdigest()])
+            rows.append([name, kind, permissions, sha.hexdigest()])
     require(rows, 'Complete nonempty kernel input')
     rows.sort()
     return hashlib.sha256(json.dumps(rows, ensure_ascii=True, separators=(',', ':')).encode()).hexdigest()
