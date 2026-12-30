@@ -48,6 +48,8 @@ The full LTO and debug/BTF link needs substantial memory. Use at least a
 12 GiB VM memory ceiling with additional swap, or a 16 GiB or larger Linux
 builder. The original 8 GiB VM exhausted memory at the final link. Keep the
 compiler and full LTO/CFI settings intact when increasing build resources.
+The build container is capped at four CPUs, with four parallel make jobs and
+four linker threads, matching the available GitHub CI runner CPUs.
 
 ```sh
 sh ishtar-port/kernel_build.sh COMMON_TAR_GZ CLANG_TAR_GZ NEW_KERNEL_OUTPUT
