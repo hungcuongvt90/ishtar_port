@@ -1081,28 +1081,21 @@ public final class IshtarTethering {
         update();
     }
 
-    private void register() throws Exception {
+    void registerTethering() throws Exception {
         Class<?> type=Class.forName("android.net.TetheringManager$TetheringEventCallback");
-        callback=Proxy.newProxyInstance(type.getClassLoader(),new Class<?>[]{type},(proxy,method,args)->{
-            if (method.getDeclaringClass()==Object.class) {
-                if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
-                if (method.getName().equals("equals")) return proxy==args[0];
-                return TAG;
+        callback=Proxy.newProxyInstance(type.getClassLoader(),new Class<?>[]{type},new java.lang.reflect.InvocationHandler() {
+            @Override public Object invoke(Object proxy,Method method,Object[] args) {
+                return dispatch(proxy,method,args);
             }
-            try {
-                if (method.getName().equals("onTetheredInterfacesChanged")) downlinks((Collection<?>)args[0]);
-                else if (method.getName().equals("onUpstreamChanged")) {
-                    network=(Network)args[0];
-                    links(network==null?null:connectivity.getLinkProperties(network));
-                }
-            } catch (Exception failure) {
-                downstream.clear();upstream.clear();update();
-                Log.w(TAG,"Tether callback unavailable",failure);
-            }
-            return null;
         });
-        Executor executor=command->handler.post(command);
+        Executor executor=new Executor() {
+            @Override public void execute(Runnable command) { handler.post(command); }
+        };
         manager.getClass().getMethod("registerTetheringEventCallback",Executor.class,type).invoke(manager,executor,callback);
+    }
+
+    private void register() throws Exception {
+        registerTethering();
         connectivity.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities().build(),
             new ConnectivityManager.NetworkCallback() {
                 public void onLinkPropertiesChanged(Network changed,LinkProperties properties) {
@@ -1116,18 +1109,35 @@ public final class IshtarTethering {
             },handler);
     }
 
+    private Object dispatch(Object proxy,Method method,Object[] args) {
+        if (method.getDeclaringClass()==Object.class) {
+            if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+            if (method.getName().equals("equals")) return proxy==args[0];
+            return TAG;
+        }
+        try {
+            if (method.getName().equals("onTetheredInterfacesChanged")) downlinks((Collection<?>)args[0]);
+            else if (method.getName().equals("onUpstreamChanged")) {
+                network=(Network)args[0];
+                links(network==null?null:connectivity.getLinkProperties(network));
+            }
+        } catch (Exception failure) {
+            downstream.clear();upstream.clear();update();
+            Log.w(TAG,"Tether callback unavailable",failure);
+        }
+        return null;
+    }
+
     public static synchronized void attach(Context context) {
-        if (scheduled || context==null || Process.myUid()!=1000 || !"android".equals(context.getPackageName())) return;
         try {
-            String device=(String)Class.forName("android.os.SystemProperties")
-                .getMethod("get",String.class).invoke(null,"ro.product.odm.device");
-            if (!"ishtar".equals(device)) return;
-        } catch (Exception unavailable) { return; }
-        scheduled=true;
-        Handler main=new Handler(Looper.getMainLooper());
-        Runnable start=()->initialize(context);
-        try {
+            if (scheduled || context==null || Process.myUid()!=1000 || !"android".equals(context.getPackageName())) return;
             Class<?> properties=Class.forName("android.os.SystemProperties");
+            if (!"ishtar".equals(properties.getMethod("get",String.class).invoke(null,"ro.product.odm.device"))) return;
+            // This runs in system_server before boot completes. Do not use a lambda
+            // here: the donor ART boot class path has a stub LambdaMetafactory.
+            Handler main=new Handler(Looper.getMainLooper());
+            Runnable start=bootTask(context);
+            scheduled=true;
             if ("1".equals(properties.getMethod("get",String.class).invoke(null,"sys.boot_completed"))) {
                 main.post(start);return;
             }
@@ -1144,7 +1154,16 @@ public final class IshtarTethering {
                 try { context.unregisterReceiver(boot); } catch (IllegalArgumentException alreadyRemoved) {}
                 main.post(start);
             }
-        } catch (Exception failure) { Log.w(TAG,"Boot observer unavailable",failure); }
+        } catch (Exception | LinkageError failure) { Log.w(TAG,"Boot observer unavailable",failure); }
+    }
+
+    static Runnable bootTask(Context context) {
+        return new Runnable() {
+            @Override public void run() {
+                try { initialize(context); }
+                catch (RuntimeException | LinkageError failure) { Log.w(TAG,"Tether startup unavailable",failure); }
+            }
+        };
     }
 
     private static synchronized void initialize(Context context) {
@@ -1162,9 +1181,11 @@ public final class IshtarTethering {
                 HandlerThread thread=new HandlerThread(TAG);thread.start();
                 Handler handler=new Handler(thread.getLooper());
                 instance=new IshtarTethering(context,handler,kernel);
-                handler.post(()->{
-                    try { instance.register(); }
-                    catch (Exception failure) { Log.w(TAG,"Tether observer unavailable",failure); }
+                handler.post(new Runnable() {
+                    @Override public void run() {
+                        try { instance.register(); }
+                        catch (Exception | LinkageError failure) { Log.w(TAG,"Tether observer unavailable",failure); }
+                    }
                 });
             } catch (Exception failure) { Log.w(TAG,"Kernel tether initialization unavailable",failure); }
     }

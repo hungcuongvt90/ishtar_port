@@ -93,6 +93,7 @@
     "probe_apps.sh",
     "probe_cloud.sh",
     "probe_display.sh",
+    "probe_emulator.py",
     "probe_ports.sh",
     "probe_sensors.sh",
     "provenance.py",

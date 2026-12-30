@@ -5,10 +5,43 @@ import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 
 public final class TetheringCheck {
     static Set<Integer> set(Integer... values) { return new HashSet<>(Arrays.asList(values)); }
     static void check(boolean value) { if (!value) throw new AssertionError(); }
+
+    // Only in the isolated API 37 emulator, with no kernel policy writes.
+    private static void startup() throws Exception {
+        Looper.prepareMainLooper();
+        Class<?> thread=Class.forName("android.app.ActivityThread");
+        Context context=(Context)thread.getMethod("getSystemContext").invoke(thread.getMethod("systemMain").invoke(null));
+        // Use the shell's own package. The system network listener needs the
+        // real system_server UID, so only register the tether event callback.
+        context=context.createPackageContext("com.android.shell",0);
+        check(context.getApplicationInfo().uid==android.os.Process.myUid());
+        Runnable task=IshtarTethering.bootTask(context);
+        Class<?> type=IshtarTethering.class;
+        java.lang.reflect.Field initialized=type.getDeclaredField("initialized");
+        initialized.setAccessible(true);
+        check(!initialized.getBoolean(null));
+        task.run();
+        check(initialized.getBoolean(null));
+        java.lang.reflect.Field instance=type.getDeclaredField("instance");
+        instance.setAccessible(true);
+        check(instance.get(null)==null);
+        java.lang.reflect.Constructor<?> ctor=type.getDeclaredConstructor(Context.class,Handler.class,IshtarTethering.Kernel.class);
+        ctor.setAccessible(true);
+        Recording mock=new Recording();
+        IshtarTethering target=(IshtarTethering)ctor.newInstance(context,new Handler(Looper.getMainLooper()),mock);
+        target.registerTethering();
+        java.lang.reflect.Field callback=type.getDeclaredField("callback");
+        callback.setAccessible(true);
+        check("IshtarTethering".equals(String.valueOf(callback.get(target))));
+        System.out.println("PASS Android boot task and tether callback registration");
+    }
     public static final class NativeRegexApi {
         public String[] getTetherableWifiRegexs() { return new String[]{"wlan[0-9]+"}; }
         public String[] getTetherableUsbRegexs() { return new String[]{"rndis[0-9]+"}; }
@@ -74,7 +107,8 @@ public final class TetheringCheck {
             catch (Exception expected) {}
             check(kernel.writes.equals(Arrays.asList("7;24",";")));
         }
-        if(args.length==0) {
+        check(IshtarTethering.bootTask(null)!=null);
+        if(args.length==0 || !"host".equals(args[0])) {
             NetdRecording binder=new NetdRecording();
             IshtarTethering.Netd client=new IshtarTethering.Netd(binder);
             check(client.read().equals(";"));client.write("7;24");check(client.read().equals("7;24"));
@@ -101,6 +135,7 @@ public final class TetheringCheck {
             link.getMethod("getType");link.getMethod("getInterface");
             Class.forName("android.net.LinkProperties").getMethod("getAllInterfaceNames");
             IshtarTethering.attach(null);
+            if(args.length==1 && "emulator".equals(args[0])) startup();
         }
         System.out.println("PASS tether link transitions, Wi-Fi/USB/NCM scope, upstream changes, stop, bounds and kernel readback failure cleanup; no live writes");
     }

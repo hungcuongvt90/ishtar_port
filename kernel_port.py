@@ -41,6 +41,42 @@ def _valid_signature(avb, path):
     return header, blob
 
 
+def _verified_payload(image, pin):
+    """Return only the original boot payload, excluding AVB data and padding."""
+    require(len(image) >= 4096 + 64 and hashlib.sha256(image).hexdigest() == pin,
+            'Boot image differs from verified pin')
+    magic, _, _, size, offset, length = struct.unpack_from('>4sIIQQQ', image, len(image) - 64)
+    require(magic == b'AVBf' and 4096 < size <= offset and 0 < length <= len(image) - 64 - offset,
+            'Boot AVB footer bounds')
+    return image[:size]
+
+
+def verify_packed(archive, work, metadata):
+    """Bind the final ZIP's Android boot payload and signed root to this build."""
+    evidence = work / 'kernel'
+    receipt = evidence / 'verified.json'
+    if 'kernel_compatibility_receipt_sha256' in metadata:
+        require(digest(receipt) == metadata['kernel_compatibility_receipt_sha256'], 'Kernel receipt changed')
+    report = json.loads(receipt.read_text())
+    # The build verifies the signed root and its exact boot descriptor. Checking
+    # both full image pins here binds those results to the bytes recovery reads.
+    require(report['new_root_signature_verified'] is True
+            and report['root_signed_with_existing_system_image_development_key'] is True
+            and report['all_unrelated_avb_descriptors_retained'] is True
+            and digest(evidence / 'development.avbpubkey') == report['new_root_public_key_sha256']
+            and hashlib.sha256(archive.read('images/vbmeta_a.img')).hexdigest() == report['images']['vbmeta_a'],
+            'Packaged root vbmeta differs from verified signing evidence')
+    boot = _verified_payload(archive.read('images/boot_a.img'), report['images']['boot_a'])
+    size = struct.unpack_from('<I', boot, 8)[0]
+    kernel = boot[4096:4096 + size]
+    require(len(kernel) == size and hashlib.sha256(kernel).hexdigest() == report['kernel']['artifacts']['Image']
+            == metadata['kernel_sha256'] and metadata['kernel_release'] == report['kernel']['gki_release']
+            and b'Linux version ' + metadata['kernel_release'].encode() + b' ' in kernel,
+            'Packaged kernel differs from verified Image or release')
+    original = _verified_payload((evidence / 'original-boot.img').read_bytes(), report['original_boot_sha256'])
+    require(boot == boot_payload(original, kernel), 'Packaged boot header, page padding or legacy trailer changed')
+
+
 def build(root, source, work, rows, kernel_build):
     report = kernel_verify.verify(kernel_build)
     pins = json.loads((SRC / 'kernel/inputs.json').read_text())
@@ -69,7 +105,10 @@ def build(root, source, work, rows, kernel_build):
     require(hashlib.sha256(base[4096:4096 + size]).hexdigest() == pins['base_kernel_sha256'],
             'Packaged kernel equals the running GKI baseline')
     target = work / 'signed/boot.img'
-    target.write_bytes(boot_payload(base[:descriptor.image_size], (kernel_build / 'Image').read_bytes()))
+    kernel = (kernel_build / 'Image').read_bytes()
+    require(hashlib.sha256(kernel).hexdigest() == report['artifacts']['Image'], 'Kernel changed after verification')
+    target.write_bytes(boot_payload(base[:descriptor.image_size], kernel))
+    payload_size = target.stat().st_size
     args = []
     for item in old_boot:
         if isinstance(item, avb.AvbPropertyDescriptor):
@@ -81,6 +120,9 @@ def build(root, source, work, rows, kernel_build):
         '--hash_algorithm', descriptor.hash_algorithm, '--salt', descriptor.salt.hex(), *args)
     fresh_header, fresh_boot = read(target)
     fresh_hash = next(item for item in fresh_boot if isinstance(item, avb.AvbHashDescriptor))
+    require(fresh_header.algorithm_type == old_header.algorithm_type and fresh_hash.partition_name == 'boot'
+            and fresh_hash.image_size == payload_size and fresh_hash.hash_algorithm == descriptor.hash_algorithm
+            and fresh_hash.salt == descriptor.salt and fresh_hash.digest, 'Complete boot payload hash descriptor')
     require([d.encode() for d in old_boot if d is not descriptor]
             == [d.encode() for d in fresh_boot if d is not fresh_hash], 'All original boot properties retained')
     require(fresh_header.flags == old_header.flags and target.stat().st_size == rows['boot_a'][1],
@@ -110,8 +152,10 @@ def build(root, source, work, rows, kernel_build):
     require(new_rest == old_rest, 'All unrelated root AVB descriptors retained')
     require([d.encode() for d in new_top if isinstance(d, avb.AvbHashDescriptor) and d.partition_name == 'boot']
             == [fresh_hash.encode()], 'Exactly the new boot digest in root vbmeta')
-    require(new_header.flags == top_header.flags and new_header.rollback_index == top_header.rollback_index
-            and meta.stat().st_size == rows['vbmeta_a'][1], 'Original root flags, rollback index and capacity')
+    require(new_header.algorithm_type == top_header.algorithm_type and new_header.flags == top_header.flags
+            and new_header.rollback_index == top_header.rollback_index
+            and new_header.rollback_index_location == top_header.rollback_index_location
+            and meta.stat().st_size == rows['vbmeta_a'][1], 'Original root algorithm, flags, rollback and capacity')
     h, blob = _valid_signature(avb, meta)
     old_h, old_blob = top_header, previous_meta.read_bytes()
     def public(header, data):

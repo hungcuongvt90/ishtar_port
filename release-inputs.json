@@ -4,6 +4,8 @@
   "archive_prefix": "ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_",
   "base_archive": "patched/ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V20.zip",
   "base_work": ".ishtar-work/v20-global-release",
+  "tested_framework_work": ".ishtar-work/stock-kernel-release",
+  "tested_framework_probe_sha256": "f292fb78d4f61310cefc33c75ee504e3c15b8d777b5e3ac7e5a60f4ff3b29813",
   "framework_input": ".ishtar-work/v19-final-complete/build",
   "package_test_receipt": ".ishtar-work/v21-development/installer-audit/oppo-removal-tested.json"
 }

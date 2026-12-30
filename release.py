@@ -18,7 +18,7 @@ import zipfile
 from checks import require
 from images import Image, verify, write_tar
 from sign import avbtool, clone, private_key
-from recovery_verified import TARGETS
+from recovery_verified import TARGETS, render
 from recovery_framework import patch_image
 from recovery_layout import replace_stored
 from update import digest
@@ -29,6 +29,8 @@ from system_ports import TIMESTAMP
 from system_cloud import cloud_receipt
 from build_apps import run_stage
 import verify_native
+import framework_native
+import probe_emulator
 import recovery_pack as rp
 import android_auto
 import permission_overlay
@@ -139,8 +141,15 @@ def compose(before, replacements):
     return tree, files, delta
 
 
-def preserved_ports(tree, prior, work):
-    verify_native.check_probe(work)
+def check_runtime(work, emulated):
+    if emulated:
+        probe_emulator.check(work)
+    else:
+        verify_native.check_probe(work)
+
+
+def preserved_ports(tree, prior, work, *, emulated=False):
+    check_runtime(work, emulated)
     jars = json.loads((work / 'build/verified.json').read_text())
     require(set(jars) == {'framework', 'services', 'oplus-services', 'telephony-common'}, 'Four V20 framework JARs')
     for name, pin in jars.items():
@@ -154,12 +163,12 @@ def preserved_ports(tree, prior, work):
     return jars
 
 
-def image(root, prior, work, rows):
+def image(root, prior, work, rows, *, emulated=False):
     original = prior / 'signed/system.img'
     replacements = {'/system/framework/' + n + '.jar': (work / 'build' / (n + '.jar')).read_bytes()
                     for n in ('framework', 'services', 'oplus-services', 'telephony-common')}
     tree, files, delta = compose(Image(original), replacements)
-    jars = preserved_ports(tree, prior, work)
+    jars = preserved_ports(tree, prior, work, emulated=emulated)
     write_json(work / 'delta-port.json', delta)
     out = work / 'signed'
     out.mkdir()
@@ -206,7 +215,7 @@ def image(root, prior, work, rows):
     subprocess.run([root / 'erofs-utils-1.8.6/fsck/fsck.erofs', target], check=True)
     final = Image(target)
     verify(tree, final)
-    preserved_ports(final, prior, work)
+    preserved_ports(final, prior, work, emulated=emulated)
     permission_overlay.verify_tree(Image(out / 'system_ext.img'), prior / 'permission-overlay')
     pins = {name + '_a': digest(out / (name + '.img')) for name in ('system', 'vbmeta_system')}
     require(all((out / (n[:-2] + '.img')).stat().st_size == rows[n][1] for n in pins), 'Full physical image capacities')
@@ -231,6 +240,8 @@ def kernel_metadata(work, rows, pins, stock_kernel):
     require(evidence['images'] == {key: pins[key] for key in ('boot_a', 'vbmeta_a')}
             and evidence['new_root_signature_verified'] is True, 'Verified kernel and matching root metadata')
     return {'stock_kernel': False, 'kernel_forwarding_and_idle_patch_included': True,
+            'boot_sha256': pins['boot_a'], 'vbmeta_sha256': pins['vbmeta_a'],
+            'kernel_sha256': evidence['kernel']['artifacts']['Image'],
             'kernel_release': evidence['kernel']['gki_release'], 'kernel_compatibility_receipt_sha256': digest(receipt)}
 
 
@@ -253,8 +264,8 @@ def release_installer(script, old_manifest, manifest, previous_label, target_lab
     return script
 
 
-def package(source, work, output, rows, pins, label=None, *, stock_kernel=False):
-    verify_native.check_probe(work)
+def package(source, work, output, rows, pins, label=None, *, stock_kernel=False, emulated=False):
+    check_runtime(work, emulated)
     metadata = kernel_metadata(work, rows, pins, stock_kernel)
     require(not os.path.lexists(output) and not os.path.lexists(output.with_suffix('.zip.sha256')),
             'Preserve existing ZIP and checksum')
@@ -291,7 +302,7 @@ def package(source, work, output, rows, pins, label=None, *, stock_kernel=False)
         rp.audit(temp, True, require_full_physical=True)
         with zipfile.ZipFile(source) as before, zipfile.ZipFile(temp) as after:
             require(before.namelist() == after.namelist(), 'Retained recovery ZIP member order')
-            if stock_kernel:
+            if metadata['stock_kernel']:
                 original = before.read('images/boot_a.img')
                 require(original == after.read('images/boot_a.img') and
                         before.read('images/vbmeta_a.img') == after.read('images/vbmeta_a.img'),
@@ -300,21 +311,30 @@ def package(source, work, output, rows, pins, label=None, *, stock_kernel=False)
                 require(original[:8] == b'ANDROID!' and
                         hashlib.sha256(original[4096:4096 + size]).hexdigest() == metadata['kernel_sha256'],
                         'Original Global kernel payload')
+            else:
+                kernel_port.verify_packed(after, work, metadata)
             changed = {'manifest', rp.INSTALLER, *('images/' + n + '.img' for n in pins)}
             for info in before.infolist():
                 other = after.getinfo(info.filename)
                 if info.filename not in changed:
                     require(info.CRC == other.CRC and info.file_size == other.file_size, 'Retained ZIP payload ' + info.filename)
             require(after.read('manifest') == manifest and after.read(rp.INSTALLER) == script, 'Final installer readback')
+            rendered = render(after, manifest, temp.stat().st_size)
+            require(script == rendered.replace(b'V14', target_label).replace(b'ishtar-v14.', b'ishtar-' + target_label.lower() + b'.'),
+                    'Installer differs from final archive length, offsets, checksums or verified template')
         pin = digest(temp)
+        require(source_pins() == json.loads((work / 'source-sha256.json').read_text()), 'Sources changed before publication')
         os.link(temp, output)
     with output.with_suffix('.zip.sha256').open('x') as stream:
         print(pin, '', output.name, file=stream)
     write_json(work / 'release-verified.json', {'file': str(output), 'sha256': pin, 'size': output.stat().st_size,
         'region': 'gl', 'label': label, 'base_release_sha256': BASE_SHA, 'changed_images': pins, 'all_fourteen_images_audited': True,
-        'inherited_base_receipts': RECEIPTS, 'new_framework_runtime_probe_performed': True,
-        'runtime_probe_receipt_sha256': digest(work / 'probe-verified.json'),
+        'inherited_base_receipts': RECEIPTS, 'new_framework_runtime_probe_performed': not emulated,
+        'framework_probe_mode': 'emulator_boot_helper' if emulated else 'ishtar_phone',
+        'prior_phone_probe_sha256': INPUTS['tested_framework_probe_sha256'] if emulated else None,
+        'runtime_probe_receipt_sha256': digest(work / (probe_emulator.RECEIPT if emulated else 'probe-verified.json')),
         'sources_sha256': digest(work / 'build/source-sha256.json'),
+        'manifest_sha256': hashlib.sha256(manifest).hexdigest(), 'installer_checks': rp.installer_checks(script),
         'physical_double_tap_and_reverse_charging_tested': False,
         'physical_charge_limit_and_game_touch_tested': False,
         'touch_direction_and_game_lifecycle_bridge_included': True,
@@ -344,8 +364,15 @@ def main():
     kernel.add_argument('--kernel-build', type=Path, default=PROJECT / '.ishtar-work/tethering/kernel-build',
                         help='Kernel output verified by kernel_verify.py')
     kernel.add_argument('--stock-kernel', action='store_true', help='Retain the original Global boot and root vbmeta')
-    parser.add_argument('--serial', required=True)
+    runtime = parser.add_mutually_exclusive_group(required=True)
+    runtime.add_argument('--serial', help='Connected ishtar for full framework probes')
+    runtime.add_argument('--emulator', help='Test the boot callback repair in an isolated API 37 emulator')
     args = parser.parse_args()
+    emulated = args.emulator is not None
+    if emulated:
+        require(re.fullmatch(r'emulator-[0-9]{4,5}', args.emulator), 'Explicit emulator serial')
+    else:
+        require(args.serial and not args.serial.startswith('-'), 'Explicit connected device for temporary probes')
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,31}', args.label) is not None, 'Safe release label')
     require(args.label != INPUTS['base_label'] and len(args.label) == len(INPUTS['base_label']),
             'New release label fits the fixed archive layout')
@@ -368,7 +395,6 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(args.device_test, args.work / 'oppo-removal-tested.json')
     write_json(args.work / 'source-sha256.json', pins)
-    require(args.serial and not args.serial.startswith('-'), 'Explicit connected device for temporary probes')
     for name in ('remote', 'android-auto', 'photos', 'permission-overlay'):
         (args.work / name).symlink_to((args.prior / name).resolve(), target_is_directory=True)
     env = dict(os.environ, PYTHONPATH=str(SRC), PYTHONDONTWRITEBYTECODE='1')
@@ -376,18 +402,19 @@ def main():
     env['PATH'] = os.pathsep.join([str(Path(env.get('ANDROID_HOME', env.get('ANDROID_SDK_ROOT', ''))) / 'platform-tools'),
         str(args.root / 'erofs-utils-1.8.6/mkfs'), str(args.root / 'erofs-utils-1.8.6/fsck'), env.get('PATH', '')])
     python = [sys.executable, '-Bu']
-    stages = [('tests', python + ['-m', 'unittest', 'discover', '-s', str(SRC / 'tests'), '-v']),
-              ('framework', python + [SRC / 'framework_native.py', args.framework_input, args.work / 'build', 'gl']),
-              ('probe', ['sh', SRC / 'probe.sh', args.work, args.serial])]
-    for name, command in stages:
-        if name == 'probe':
-            with (args.root / 'phone-probe.lock').open('a') as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
-                run_stage(name, command, args.work, env)
-        else:
-            run_stage(name, command, args.work, env)
-    verify_native.check_probe(args.work)
-    images = image(args.root, args.prior, args.work, rows)
+    run_stage('tests', python + ['-m', 'unittest', 'discover', '-s', str(SRC / 'tests'), '-v'], args.work, env)
+    if emulated:
+        framework_native.repair_runtime(PROJECT / INPUTS['tested_framework_work'], args.work / 'build',
+                                        INPUTS['tested_framework_probe_sha256'])
+        run_stage('emulator', python + [SRC / 'probe_emulator.py', args.work, args.emulator], args.work, env)
+    else:
+        run_stage('framework', python + [SRC / 'framework_native.py', args.framework_input, args.work / 'build', 'gl'],
+                  args.work, env)
+        with (args.root / 'phone-probe.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            run_stage('probe', ['sh', SRC / 'probe.sh', args.work, args.serial], args.work, env)
+    check_runtime(args.work, emulated)
+    images = image(args.root, args.prior, args.work, rows, emulated=emulated)
     if not args.stock_kernel:
         images.update(kernel_port.build(args.root, args.source, args.work, rows, args.kernel_build))
         receipt = json.loads((args.work / 'system-verified.json').read_text())
@@ -395,7 +422,8 @@ def main():
         receipt['kernel_receipt_sha256'] = digest(args.work / 'kernel/verified.json')
         write_json(args.work / 'system-verified.json', receipt)
     require(source_pins() == pins, 'Sources unchanged during release image build')
-    package(args.source, args.work, args.output, rows, images, args.label, stock_kernel=args.stock_kernel)
+    package(args.source, args.work, args.output, rows, images, args.label,
+            stock_kernel=args.stock_kernel, emulated=emulated)
     require(source_pins() == pins, 'Sources unchanged during release packaging')
 
 

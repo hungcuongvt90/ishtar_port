@@ -1,12 +1,16 @@
 """Boot packing must retain all metadata outside the replaced kernel."""
 import gzip
+import hashlib
+from io import BytesIO
+import json
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+import zipfile
 
 import kernel_ci
-from kernel_port import boot_payload
+from kernel_port import boot_payload, verify_packed
 from kernel_verify import check_embedded_config, configuration
 
 
@@ -44,6 +48,54 @@ class KernelPortTests(TestCase):
         bad[4096 + 100] = 1
         with self.assertRaises(ValueError):
             boot_payload(bytes(bad), kernel)
+
+    def test_packed_boot_and_root_must_match_the_verified_kernel(self):
+        def sha(data):
+            return hashlib.sha256(data).hexdigest()
+
+        def with_footer(data):
+            return data + b'AVB0' + struct.pack('>4sIIQQQ28x', b'AVBf', 1, 0, len(data), len(data), 4)
+
+        original, kernel = self.fixture()
+        kernel += b'Linux version ishtar-test (fixture) '
+        boot = boot_payload(original, kernel)
+        root = b'verified root vbmeta'
+        metadata = {'kernel_sha256': sha(kernel), 'kernel_release': 'ishtar-test'}
+        with TemporaryDirectory() as folder:
+            work = Path(folder)
+            evidence = work / 'kernel'
+            evidence.mkdir()
+            (evidence / 'original-boot.img').write_bytes(with_footer(original))
+            (evidence / 'development.avbpubkey').write_bytes(b'public key')
+
+            def check(payload, vbmeta=root, *, pin=None):
+                image = with_footer(payload)
+                receipt = {'original_boot_sha256': sha(with_footer(original)),
+                           'new_root_signature_verified': True, 'all_unrelated_avb_descriptors_retained': True,
+                           'root_signed_with_existing_system_image_development_key': True,
+                           'new_root_public_key_sha256': sha(b'public key'),
+                           'images': {'boot_a': pin or sha(image), 'vbmeta_a': sha(root)},
+                           'kernel': {'artifacts': {'Image': sha(kernel)}, 'gki_release': 'ishtar-test'}}
+                (evidence / 'verified.json').write_text(json.dumps(receipt))
+                buf = BytesIO()
+                with zipfile.ZipFile(buf, 'w') as archive:
+                    archive.writestr('images/boot_a.img', image)
+                    archive.writestr('images/vbmeta_a.img', vbmeta)
+                with zipfile.ZipFile(buf) as archive:
+                    verify_packed(archive, work, metadata)
+
+            check(boot)
+            with self.assertRaisesRegex(ValueError, 'root vbmeta'):
+                check(boot, b'stale root vbmeta')
+            with self.assertRaisesRegex(ValueError, 'verified pin'):
+                check(boot, pin=sha(with_footer(original)))
+            # Even a matching whole-partition pin cannot substitute another
+            # kernel or change its header, alignment padding or inactive trailer.
+            for pos in (8, 4096, 16, 4096 + len(kernel), len(boot) - 1):
+                modified = bytearray(boot)
+                modified[pos] ^= 1
+                with self.subTest(offset=pos), self.assertRaisesRegex(ValueError, 'Packaged (kernel|boot)'):
+                    check(bytes(modified))
 
     def test_kernel_configuration_parser_preserves_disabled_options(self):
         parsed = configuration('CONFIG_A=y\n# CONFIG_B is not set\nCONFIG_C="value"\n')
