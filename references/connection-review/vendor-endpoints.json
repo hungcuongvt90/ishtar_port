@@ -1,0 +1,59 @@
+{
+  "relevant_vintf_entries": [
+    {
+      "file": "/vendor/etc/vintf/manifest/vendor.xiaomi.hardware.displayfeature@1.0-service.xml",
+      "format": "hidl",
+      "fqnames": [],
+      "interfaces": [
+        {
+          "instances": [
+            "default"
+          ],
+          "name": "IDisplayFeature"
+        }
+      ],
+      "name": "vendor.xiaomi.hardware.displayfeature",
+      "transport": "hwbinder",
+      "versions": [
+        "1.0"
+      ]
+    },
+    {
+      "file": "/vendor/etc/vintf/manifest/vendor.xiaomi.hardware.micharge@1.0.xml",
+      "format": "hidl",
+      "fqnames": [],
+      "interfaces": [
+        {
+          "instances": [
+            "default"
+          ],
+          "name": "IMiCharge"
+        }
+      ],
+      "name": "vendor.xiaomi.hardware.micharge",
+      "transport": "hwbinder",
+      "versions": [
+        "1.0"
+      ]
+    },
+    {
+      "file": "/odm/etc/vintf/manifest/vendor.xiaomi.hw.touchfeature@1.0-service.xml",
+      "format": "hidl",
+      "fqnames": [],
+      "interfaces": [
+        {
+          "instances": [
+            "default"
+          ],
+          "name": "ITouchFeature"
+        }
+      ],
+      "name": "vendor.xiaomi.hw.touchfeature",
+      "transport": "hwbinder",
+      "versions": [
+        "1.0"
+      ]
+    }
+  ],
+  "source_inventory_sha256": "cbdfd399f475d77f3e1138b1497ea48970015ad5853cb89e17454ebe30337f0a"
+}

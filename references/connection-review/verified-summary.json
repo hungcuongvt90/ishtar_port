@@ -1,0 +1,48 @@
+{
+  "base_archive_sha256": "f23882fcb0b03b09980a910148f0ea379e6f1968ca2489e190395a065380fc22",
+  "code_commit": "18b2daf71e7ad415503818ea9621261e976015c1",
+  "container_read_errors": [],
+  "containers": 774,
+  "date": "2026-12-30",
+  "dex_files": 1000,
+  "extra_touch_apis_with_executable_app_caller_found": false,
+  "extra_touch_executable_references": 21,
+  "extra_touch_matching_containers": 11,
+  "framework_jars": {
+    "framework": "29c9d52546038733fc0b76befc835bef14783a2abd394167db501482b0dfb1ef",
+    "oplus-services": "2384a3f78554f0714fbc2e9c06f2be94798ae6ddf35d6fd0cf72e5ef921ba860",
+    "services": "69f4a6551e1802351671ebe486d64f999abd5a4320bdfa95cdeff4f4c63a6ea4",
+    "telephony-common": "11df48f87f668435db90f0333f2d72310c60352fbd8c268e1cf91609851028b7"
+  },
+  "hooks": "PASS|84450 classes|14 helpers|738 references|10 originals",
+  "limitations": [
+    "Literal-name scan and selected actual DEX method traces",
+    "Native JNI, downloaded code and APEX contents not exhaustively covered",
+    "CN-specific app implementations not rescanned",
+    "Physical operation of newly built framework not established by disposable VM checks"
+  ],
+  "new_rom_flashed": false,
+  "new_unmapped_paths": [
+    "Settings OTG switch and status via OPPO charger HAL",
+    "SystemUI OEM AOD panel light-mode command",
+    "Settings/server getChgConfig charging-spec metadata reads"
+  ],
+  "physical_new_hardware_bridges_tested": false,
+  "previous_unresolved_paths": [
+    "COSA custom touch sensitivity and smoothness",
+    "UniPerf stock stack and a verified ColorOS consumer"
+  ],
+  "scope": [
+    "system",
+    "system_ext",
+    "product"
+  ],
+  "tests": {
+    "host": 178,
+    "recovery_helper": 20,
+    "registered_data_sensors": 87,
+    "sensor_entries": 88,
+    "sensor_metadata_entries": 1
+  },
+  "uncompressed_dex_bytes": 3571641204
+}

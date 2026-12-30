@@ -1,0 +1,33 @@
+{
+  "additional_unmapped_paths_review": "CONNECTIONS.md#further-endpoint-review",
+  "all_fourteen_images_audited": true,
+  "base_release_sha256": "f23882fcb0b03b09980a910148f0ea379e6f1968ca2489e190395a065380fc22",
+  "changed_images": {
+    "system_a": "19b3720739f710accf53e504ca4fd557c5cfe6bf769094f68aa3a8f851ef8688",
+    "vbmeta_system_a": "9429692b7f3650329b766943a53a9ee00e51a748bf2cb5b87b4821c6ac9bfa78"
+  },
+  "charge_limit_pause_resume_bridge_included": true,
+  "cloud_restore": "Configuration preserved; user confirmed Global V20 restore worked",
+  "code_commit": "18b2daf71e7ad415503818ea9621261e976015c1",
+  "file": "ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V21.zip",
+  "gui_install_tested": false,
+  "inherited_base_receipts": {
+    "build/source-sha256.json": "f1b3d94a1be31849b0362e112a93cd85ff72882694dd2dba52e43dc9dae9cf20",
+    "probe-verified.json": "94cf97b3e9142d742fe079d17cb9f492990de878c04a8915dfd42b9bbcdd2ba9",
+    "release-verified.json": "94dfa04e19f4302a0b83fb7d5018b945b51673ed1a1a098a4c8a678998aca0c5",
+    "system-verified.json": "5853a1668911ac239a5b2c5ad919a863d2fcaec690a4afb7477a532717fcc7a3"
+  },
+  "label": "V21",
+  "live_package_test_receipt_sha256": "51934de63b02c1382f900c315872c95a8a8a910da2bb8c2f6f9f8cf9f4f18c08",
+  "new_framework_runtime_probe_performed": true,
+  "new_rom_flashed": false,
+  "physical_charge_limit_and_game_touch_tested": false,
+  "physical_double_tap_and_reverse_charging_tested": false,
+  "region": "gl",
+  "runtime_probe_receipt_sha256": "8f9306a90e0b3c47babb13183b1a45b4879ec8fa968fff6bb85f5c36bc9167e7",
+  "sha256": "fab8a26959ddacc8972de0e98b3c0e2253a0788a1c942b207f29e572e5c8bfb5",
+  "size": 9932336783,
+  "sources_sha256": "967bcfcf8fd4a15db565d07a5c65148db00508ea677a94d966c02f674bf3d5a9",
+  "touch_direction_and_game_lifecycle_bridge_included": true,
+  "uniperf_and_custom_game_sensitivity_ported": false
+}

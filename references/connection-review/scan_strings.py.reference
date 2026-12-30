@@ -1,0 +1,51 @@
+from pathlib import Path
+import hashlib
+import io
+import json
+import stat
+import sys
+import zipfile
+
+out = Path(__file__).resolve().parent
+root = out.parent.parent
+sys.path.insert(0, str(root / 'ishtar-port'))
+from images import Image
+
+terms = ['writeNodeFileOneWay', 'writeNodeFileFromBt', 'notifyTouchNodeChange',
+         'getChgConfig', 'setChgConfig', 'vendor.oplus.hardware.touch',
+         'vendor.oplus.hardware.display', 'vendor.oplus.hardware.charger',
+         'IUniperf', 'IAppLauncherService', 'ISystemEvent', 'ISystemResource', 'IHypSysSsi']
+needles = {text: text.encode() for text in terms}
+report = {'scope': ['system', 'system_ext', 'product'], 'containers': 0,
+          'dex_files': 0, 'uncompressed_dex_bytes': 0, 'matches': [], 'errors': []}
+for part in report['scope']:
+    tree = Image(root / '.ishtar-work/v20-global-release/signed' / (part + '.img'))
+    count = 0
+    for path, node in tree.items():
+        if not path.endswith(('.apk', '.jar')) or not stat.S_ISREG(node.mode):
+            continue
+        try:
+            data = node.read()
+            hits = {}
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                for info in archive.infolist():
+                    if not info.filename.endswith('.dex'):
+                        continue
+                    dex = archive.read(info)
+                    report['dex_files'] += 1
+                    report['uncompressed_dex_bytes'] += len(dex)
+                    found = [text for text, needle in needles.items() if needle in dex]
+                    if found:
+                        hits[info.filename] = found
+            report['containers'] += 1
+            count += 1
+            if hits:
+                report['matches'].append({'partition': part, 'path': path,
+                    'sha256': hashlib.sha256(data).hexdigest(), 'dex': hits})
+        except Exception as error:
+            report['errors'].append({'partition': part, 'path': path,
+                'error': type(error).__name__ + ': ' + str(error)})
+    print(part, 'containers:', count, flush=True)
+(out / 'all-package-references.json').write_text(json.dumps(report, sort_keys=True, indent=2) + '\n')
+print('Scanned', report['containers'], 'containers and', report['dex_files'],
+      'DEX files; matched', len(report['matches']), 'containers; errors', len(report['errors']), flush=True)

@@ -1,0 +1,44 @@
+{
+  "Battery.apk": {
+    "partition": "system_ext",
+    "path": "/app/Battery/Battery.apk",
+    "sha256": "e27e988f8017fe25b7492f3fe20b89db4d8331bd0d89b3cb31602fe721a4f6cd"
+  },
+  "COSA.apk": {
+    "partition": "system",
+    "path": "/my_stock/app/COSA/COSA.apk",
+    "sha256": "0ebecc360279b5c12045a7a93a38f550d68b48308cfdd5a16519e6c6f344e7fb"
+  },
+  "OplusGestureUI.apk": {
+    "partition": "system_ext",
+    "path": "/app/OplusGestureUI/OplusGestureUI.apk",
+    "sha256": "b068ce5d1c3d5b2c000a8a91a58fde2410e88a6f963436a45f454044b680c0ec"
+  },
+  "Settings.apk": {
+    "partition": "system_ext",
+    "path": "/priv-app/Settings/Settings.apk",
+    "sha256": "d0eeb92a323188c3214b70151280f79b89acff54537b0911569c535664459f30"
+  },
+  "SystemUI.apk": {
+    "partition": "system_ext",
+    "path": "/priv-app/SystemUI/SystemUI.apk",
+    "sha256": "e060a803ec0ed1f7f9a7e3e1be654c290c78ee0dcdeaa65396becc04e8f0905f"
+  },
+  "framework.jar": {
+    "sha256": "e9a98a6a8bb0077ba908124093a312ffabd2088e4cff5f98f7a2171e96087067",
+    "source": ".ishtar-work/v19-final-complete/build/framework.jar"
+  },
+  "oplus-framework.jar": {
+    "partition": "system",
+    "path": "/system/framework/oplus-framework.jar",
+    "sha256": "b477c31bb0cdcfbe5ef1a68097dd753c5339bc2016483a368e8f11f4c97bff3d"
+  },
+  "oplus-services.jar": {
+    "sha256": "82a473814f1cff109d1c5f365d7cf3863512263a27361bd1e44139b86bc64b00",
+    "source": ".ishtar-work/v19-final-complete/build/oplus-services.jar"
+  },
+  "services.jar": {
+    "sha256": "915ebb4bc9b7107183c5348f173ac64176deb6635299bb553bacf5619f54ecd3",
+    "source": ".ishtar-work/v19-final-complete/build/services.jar"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "BridgeCalls.java.reference": "b52e0cdebbf4caadaebfd887a1265079b1ff196c02fadd88bc2a0beb9d5fbcdb",
+  "all-package-references.json": "511f5ae90e5fdf3e91c562a7ae360f2434efb77a3c93c59a33ceaa21d5eca5d1",
+  "aod-endpoints.txt": "fc4a04b7b8576758bfa20be5bf71194e8dfee14406e821329b76214cc4787b37",
+  "battery-feature.txt": "c0c0b32772cd8ad1b4b1484d066a268b6dbd878a47ce8ba7e7a7f657e5fb7f61",
+  "inputs.json": "5ee5eab9115a9809f2928694e39237b76c43d4a34dd824655f496c3f1afa0606",
+  "published-build.json": "236a1025e4de2c5324032ad1c26c1fab1c5e8d301a4751c94d54909a453c5e08",
+  "scan_strings.py.reference": "9b416899449e5ed2880ea9b63b32877950238f5fe052508867d5692ee4f71a15",
+  "settings-charger.txt": "443ec6076f98d07d77ef047b2edc2c10ecbc4b8072514b9465c1a615f3dadf8e",
+  "touch-callers.tsv": "75cfc9615f27e0fad0e1432876fa47d242f0b64ba745da0faba7dbb07eae0398",
+  "vendor-endpoints.json": "f8131783d4486b95e92752b9364bcc0357ac194bba672c40c5a120a8c4bdcbe6",
+  "verified-summary.json": "22b5a3880fc7c70d036a0d9884954cf8ce98276a2015b620522cd26ed1a48118"
+}

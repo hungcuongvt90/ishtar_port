@@ -1,0 +1,412 @@
+{
+  "containers": 774,
+  "dex_files": 1000,
+  "errors": [],
+  "matches": [
+    {
+      "dex": {
+        "classes.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/my_product/app/AudioEffectCenter/AudioEffectCenter.apk",
+      "sha256": "03beb036095c52c91f83d22034453db85182310afb61920d816370e60288f376"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ],
+        "classes3.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/my_product/priv-app/RemoteControl/RemoteControl.apk",
+      "sha256": "78c17cc11b13b09784448b378db9b4f326230898451845102757d0c6b43f6dc4"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ],
+        "classes2.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/my_stock/app/OplusOperationManual/OplusOperationManual.apk",
+      "sha256": "f0c05c4e8c00caef0fae1334c02b2274e536fc4a720c458734e43a910eec4702"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/my_stock/app/WifiBackupRestore/WifiBackupRestore.apk",
+      "sha256": "4a92a69e2d3584a083622bc86bd1f9ec8eb8f165cb74ce532f479087510a4353"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system",
+      "path": "/my_stock/non_overlay/app/OBrain/OBrain.apk",
+      "sha256": "b6e82884bfc4b79930c41fd49e89a779365d03b5d69a9a2a566c9af8cc1df10b"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ],
+        "classes2.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/my_stock/priv-app/DeviceHub/DeviceHub.apk",
+      "sha256": "6d0b0a2c0a6d50e2e8e4ffe6c15bf6f24d36126eaa2791be2877425adb12cd74"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ],
+        "classes3.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/my_stock/priv-app/OplusBootReg/OplusBootReg.apk",
+      "sha256": "b250888493edc71e4393c3792869267a7fdbbc23224a335df64411f387dff68d"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/system/app/Bluetooth/Bluetooth.apk",
+      "sha256": "5a2f4d716daf5f563b6937f12a03761593c33924ee26096bf4632e10ec0a48ce"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange",
+          "getChgConfig",
+          "setChgConfig"
+        ],
+        "classes2.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system",
+      "path": "/system/framework/oplus-framework.jar",
+      "sha256": "b477c31bb0cdcfbe5ef1a68097dd753c5339bc2016483a368e8f11f4c97bff3d"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "getChgConfig",
+          "setChgConfig",
+          "vendor.oplus.hardware.display",
+          "vendor.oplus.hardware.charger"
+        ],
+        "classes2.dex": [
+          "getChgConfig",
+          "vendor.oplus.hardware.charger"
+        ],
+        "classes3.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange",
+          "vendor.oplus.hardware.touch"
+        ]
+      },
+      "partition": "system",
+      "path": "/system/framework/oplus-services.jar",
+      "sha256": "29eada675c6cc1e86b75f30fed4ccfe399b53dd60b358de88acbe8ef23ce07ef"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "vendor.oplus.hardware.display"
+        ],
+        "classes4.dex": [
+          "getChgConfig",
+          "setChgConfig",
+          "vendor.oplus.hardware.touch",
+          "vendor.oplus.hardware.display"
+        ]
+      },
+      "partition": "system",
+      "path": "/system/framework/services.jar",
+      "sha256": "83a24a4084b0b6c46302099843491a90ef63845d737849bbce22e25880dd8d86"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "getChgConfig",
+          "setChgConfig",
+          "ISystemResource"
+        ],
+        "classes2.dex": [
+          "getChgConfig",
+          "setChgConfig"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/Battery/Battery.apk",
+      "sha256": "e27e988f8017fe25b7492f3fe20b89db4d8331bd0d89b3cb31602fe721a4f6cd"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/KeyguardPersonalityClocks/KeyguardPersonalityClocks.apk",
+      "sha256": "5828a77f0b927417417b4e32ab8150bbdbb2e9c5986cc88f795f4471713991bc"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/NetworkAssistSys_plugin_CellularNetwork/NetworkAssistSys_plugin_CellularNetwork.apk",
+      "sha256": "38672e704de9b853e0db0dc64cbf4e2032ac39e90ad7bf3a6013ff4f189b9d2b"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/NetworkHealthService/NetworkHealthService.apk",
+      "sha256": "6cdcac6b112f3effb20397dc8963bb29622300b365300117a928094afa36e0f4"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/OTrace/OTrace.apk",
+      "sha256": "b3ca313566205835b636e1aa55e4cb3e671f92067abe7fa23cbdf263e55ea70a"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "getChgConfig",
+          "setChgConfig",
+          "vendor.oplus.hardware.touch",
+          "vendor.oplus.hardware.display",
+          "vendor.oplus.hardware.charger"
+        ],
+        "classes2.dex": [
+          "vendor.oplus.hardware.touch",
+          "vendor.oplus.hardware.display"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/OplusCommercialEngineerMode/OplusCommercialEngineerMode.apk",
+      "sha256": "6d7de38c973f6be2cb6e4dfb9827c6b90631ddfdc7d1ccf19ac6600e110a40a1"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "vendor.oplus.hardware.touch",
+          "vendor.oplus.hardware.display",
+          "vendor.oplus.hardware.charger"
+        ],
+        "classes3.dex": [
+          "vendor.oplus.hardware.touch",
+          "vendor.oplus.hardware.display"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/PostmanService/PostmanService.apk",
+      "sha256": "25c36628919d42f76d1f56fa012000d3e3c0af714d09da15e7ec0ee1e7df6af5"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "getChgConfig",
+          "setChgConfig",
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/app/PowerMonitor/PowerMonitor.apk",
+      "sha256": "942337d6125bdaefbeb0cb8d040f8868a0279ed9f838610c317addbf055eed2d"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "getChgConfig"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/framework/oplus-evolution-satellite.jar",
+      "sha256": "5b696e784621b0fd9a31d065deb1438f3be9bf59990ff12404cb4fb968555ec7"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/framework/oplus-wifi-service.jar",
+      "sha256": "cf50114251890f0cc64c40afe335ca6d78de94d6ee1ef22c39bee7a46b1f8f38"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "getChgConfig",
+          "setChgConfig",
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/framework/oplus_bluetooth_common_ext.jar",
+      "sha256": "20d9168e74b9c438cc95643f1d192a6836859fce0438c08b7939890eb8b9f28d"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/framework/vendor.oplus.hardware.charger-V1.0-java.jar",
+      "sha256": "615c54e8b139ab239a7c36f55b023894bdc2716bacb20401b6f0208ca4c0324b"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "getChgConfig",
+          "setChgConfig"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/framework/vendor.oplus.hardware.charger-V12-java.jar",
+      "sha256": "ada45c46b128314d8779dfd4d173cc7ca20cc7a0e7f1707a6a86a7092418a528"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "vendor.oplus.hardware.touch"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/framework/vendor.oplus.hardware.touch-V1.0-java.jar",
+      "sha256": "9dd29e70c844a7367d283416d3c842d3e869acfb6ed620a7d2bdd714f66f0fcc"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "writeNodeFileOneWay",
+          "writeNodeFileFromBt",
+          "notifyTouchNodeChange"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/priv-app/CalendarProvider/CalendarProvider.apk",
+      "sha256": "1c1f57453f1131a4c0c76bfb79035fa42315827360b1c29cc85b79c10971d3d1"
+    },
+    {
+      "dex": {
+        "classes2.dex": [
+          "setChgConfig"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/priv-app/OplusExSystemService/OplusExSystemService.apk",
+      "sha256": "9ef8f6b1de7043c4287061885339791b5754fcf576229d11e2c4003a23d43847"
+    },
+    {
+      "dex": {
+        "classes13.dex": [
+          "getChgConfig"
+        ],
+        "classes2.dex": [
+          "getChgConfig",
+          "vendor.oplus.hardware.charger"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/priv-app/Settings/Settings.apk",
+      "sha256": "d0eeb92a323188c3214b70151280f79b89acff54537b0911569c535664459f30"
+    },
+    {
+      "dex": {
+        "classes3.dex": [
+          "vendor.oplus.hardware.display",
+          "vendor.oplus.hardware.charger"
+        ],
+        "classes5.dex": [
+          "vendor.oplus.hardware.display"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/priv-app/SystemUI/SystemUI.apk",
+      "sha256": "e060a803ec0ed1f7f9a7e3e1be654c290c78ee0dcdeaa65396becc04e8f0905f"
+    },
+    {
+      "dex": {
+        "classes.dex": [
+          "ISystemEvent"
+        ]
+      },
+      "partition": "system_ext",
+      "path": "/priv-app/com.qualcomm.location/com.qualcomm.location.apk",
+      "sha256": "4a670453dd69d68bae3ff402310275d8b8dd3089c721e1b0c968f8a7aff925b0"
+    }
+  ],
+  "scope": [
+    "system",
+    "system_ext",
+    "product"
+  ],
+  "uncompressed_dex_bytes": 3571641204
+}

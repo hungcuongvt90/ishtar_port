@@ -1,5 +1,7 @@
 # Xiaomi 13 Ultra ROM port
 
+See [the current recovery release record](RELEASE.md) for the archive checksum, validation and remaining connections.
+
 The active source and build commands use stable feature names. ZIPs and installer metadata carry release labels; select the output label with `--label` or [release-inputs.json](release-inputs.json). Historical archives and their verified input paths retain their original labels. See [the Global/CN build and Cloud restore history](docs/releases/V20.md).
 
 All runtime helpers and host DEX patchers live in [IshtarPort.java](IshtarPort.java), the only production Java source. The build exports 26 temporary compilation units inside its work directory. Host classes use feature names such as `AppHooks`, `SensorHooks` and `CompatibilityHooks`. The 19 former standalone sources are preserved byte for byte under [references/standalone-java](references/standalone-java/preserved.json). The [source preservation index](references/source-layout/preserved.json) records every original source, the stable replacement path and its checksummed `.reference` copy. No original port code was discarded. The CN IR Remote port and bundled Android Auto 18.2.664664 are carried forward from [the port release history](docs/releases/V19.md).
