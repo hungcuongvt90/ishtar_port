@@ -1,10 +1,13 @@
 """Boot packing must retain all metadata outside the replaced kernel."""
+import gzip
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+import kernel_ci
 from kernel_port import boot_payload
-from kernel_verify import configuration
+from kernel_verify import check_embedded_config, configuration
 
 
 class KernelPortTests(TestCase):
@@ -45,3 +48,35 @@ class KernelPortTests(TestCase):
     def test_kernel_configuration_parser_preserves_disabled_options(self):
         parsed = configuration('CONFIG_A=y\n# CONFIG_B is not set\nCONFIG_C="value"\n')
         self.assertEqual(parsed, {'CONFIG_A': 'y', 'CONFIG_B': 'n', 'CONFIG_C': '"value"'})
+
+    def test_ci_requires_the_config_embedded_in_the_image(self):
+        config = b'CONFIG_CFI_CLANG=y\n'
+        image = b'Image payload IKCFG_ST' + gzip.compress(config) + b'IKCFG_EDtail'
+        check_embedded_config(image, config)
+        for payload, settings in ((image, config.replace(b'=y', b'=n')), (image[:-5], config), (b'', config)):
+            with self.subTest(size=len(payload)), self.assertRaises(ValueError):
+                check_embedded_config(payload, settings)
+
+    def test_ci_boot_requires_every_case_once_and_the_correct_kernel(self):
+        packets = list(kernel_ci.packet_results())
+        self.assertEqual(len(set(packets)), 28)
+        log = '\n'.join(['Linux version ' + kernel_ci.RELEASE + ' (runner)', 'ISHTAR EMULATED BOOT', 'Y',
+                         'PASS ISHTAR LZ4 24 kernel round trips', 'LZ4_STATUS=0', *packets,
+                         'PASS COMPLETE EMULATED KERNEL BOOT AND FORWARDING', 'NETCHECK_STATUS=0', ''])
+        kernel_ci.check_boot(log)
+        for broken in (log + packets[0], log.replace(packets[8], ''), log.replace(kernel_ci.RELEASE, 'wrong'),
+                       log.replace('NETCHECK_STATUS=0', 'NETCHECK_STATUS=1'), log + 'Kernel panic'):
+            with self.assertRaises(ValueError):
+                kernel_ci.check_boot(broken)
+
+    def test_ci_boot_must_use_the_preflight_cpu(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            preflight = root / 'qemu-preflight.log'
+            boot = root / 'emulation-setup.log'
+            preflight.write_text('Ishtar QEMU CPU: cortex-a72\n')
+            boot.write_bytes(preflight.read_bytes())
+            self.assertEqual(kernel_ci.check_cpu(root), 'cortex-a72')
+            boot.write_text('Ishtar QEMU CPU: cortex-a76\n')
+            with self.assertRaises(ValueError):
+                kernel_ci.check_cpu(root)

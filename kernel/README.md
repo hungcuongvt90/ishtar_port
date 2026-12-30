@@ -37,7 +37,24 @@ Android wake-lock/display suspend blockers. That observation cannot measure an
 unplugged idle improvement. Compare drain and notification/call behavior after
 flashing, at the same signal strength, AOD setting and installed-app state.
 
-Build with Linux Docker, using the two archives identified by `inputs.json`.
+For the GitHub build, use the owner's `android_gki_kernel_5.15_common` repository
+on `ishtar-5.15.194`. The branch builds with four jobs and ThinLTO. Its kernel
+release includes the actual Git revision. After a successful run, import the
+published build into a new output directory from the project root:
+
+```sh
+python3 -B ishtar-port/kernel_ci.py RUN_ID KERNEL_REPOSITORY NEW_KERNEL_OUTPUT
+```
+
+The importer requires the exact revision and tree in `inputs.json`, verifies
+the GitHub release assets and every extracted file, and checks the embedded
+configuration, BTF, module certificate and ABI. The QEMU boot must match
+the selected CPU and kernel revision, enable power-efficient workqueues,
+and pass all 28 packet cases and 24 LZ4 round trips. Pass this verified
+directory as `--kernel-build` to the release command below. The GitHub tarball
+is not a recovery ZIP.
+
+Alternatively, build with Linux Docker, using the two archives identified by `inputs.json`.
 The build checks every archived file path, type, permission and content against
 the pinned SHA-256 content manifests. These pins were recovered from the
 original verified archives and checked against both complete upstream Git trees.

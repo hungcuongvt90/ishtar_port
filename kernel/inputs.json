@@ -2,6 +2,15 @@
   "abi_xml_sha256": "502832b3aea677ab99bb73d1056c231c65c57413a1399a23f27d8cfcd627d502",
   "base.config_sha256": "eb03e6badcccd7841043517a26838ad41473d041c09a72020690648deaf5064b",
   "base_kernel_sha256": "89762cce5bae8c653fabd878ad1f8991b8a63379abbfb3496fd5a7cfd069605e",
+  "ci": {
+    "branch": "ishtar-5.15.194",
+    "original_branch_revision": "b4f8da27b54d106d40561a94a671817e1ecd30d3",
+    "release_prefix": "5.15.194-android13-8-ishtar-g",
+    "repository": "hungcuongvt90/android_gki_kernel_5.15_common",
+    "revision": "44bdac44bc362aef768e549f340cb07d42b16012",
+    "tree": "eb2902e8069366dc741e52f5b856a0f062c694e4",
+    "workflow": ".github/workflows/build-ishtar.yml"
+  },
   "clang_archive_sha256": "10da0fd589cb5288e6ce95c0b6b602f381c09f93f27e3cb6eb944e595a7d187d",
   "clang_commit": "9f759dee5cdc5f85d076c642a192f6a9232f7058",
   "clang_content_sha256": "62b500847d874b165ca21184a193a616848b96573e43c4d630e20917742ba5eb",

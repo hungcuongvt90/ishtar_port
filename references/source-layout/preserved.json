@@ -79,6 +79,7 @@
     "kernel/original-signing.der",
     "kernel_archive.py",
     "kernel_build.sh",
+    "kernel_ci.py",
     "kernel_port.py",
     "kernel_prepare.py",
     "kernel_verify.py",
