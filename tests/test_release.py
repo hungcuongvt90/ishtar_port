@@ -5,6 +5,7 @@ from unittest.mock import patch
 from tempfile import TemporaryDirectory
 import stat
 import hashlib
+import json
 from images import Node
 import release as package
 import bootanimation as boot
@@ -66,3 +67,21 @@ class ReleasePackageTests(TestCase):
             with self.assertRaises(FileNotFoundError):
                 package.package(root/'absent-base.zip', root, root/'out.zip', {}, {})
             self.assertFalse((root/'out.zip').exists())
+
+    def test_stock_kernel_rejects_boot_or_metadata_replacement(self):
+        base = json.loads((package.SRC / 'kernel/inputs.json').read_text())
+        rows = {'boot_a': (0, 0, base['global_boot_sha256']), 'vbmeta_a': (0, 0, 'root')}
+        images = {'system_a': 'system', 'vbmeta_system_a': 'system root'}
+        with TemporaryDirectory() as td:
+            work = Path(td)
+            result = package.kernel_metadata(work, rows, images, True)
+            self.assertFalse(result['kernel_forwarding_and_idle_patch_included'])
+            self.assertEqual(result['kernel_release'], base['release'])
+            for name in ('boot_a', 'vbmeta_a', 'vendor_boot_a', 'init_boot_a'):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    package.kernel_metadata(work, rows, {**images, name: 'substitution'}, True)
+            with self.assertRaises(ValueError):
+                package.kernel_metadata(work, rows, images, False)
+            rows['boot_a'] = (0, 0, 'different kernel')
+            with self.assertRaises(ValueError):
+                package.kernel_metadata(work, rows, images, True)

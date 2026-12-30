@@ -9,6 +9,7 @@ import re
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -215,8 +216,29 @@ def image(root, prior, work, rows):
     return pins
 
 
-def package(source, work, output, rows, pins, label=None):
+def kernel_metadata(work, rows, pins, stock_kernel):
+    system = {'system_a', 'vbmeta_system_a'}
+    if stock_kernel:
+        require(set(pins) == system, 'Stock build may replace only system and vbmeta_system')
+        baseline = json.loads((SRC / 'kernel/inputs.json').read_text())
+        require(rows['boot_a'][2] == baseline['global_boot_sha256'], 'Original Global boot image')
+        return {'stock_kernel': True, 'kernel_forwarding_and_idle_patch_included': False,
+                'boot_sha256': rows['boot_a'][2], 'vbmeta_sha256': rows['vbmeta_a'][2],
+                'kernel_sha256': baseline['base_kernel_sha256'], 'kernel_release': baseline['release']}
+    require(set(pins) == system | {'boot_a', 'vbmeta_a'}, 'Complete custom kernel image set')
+    receipt = work / 'kernel/verified.json'
+    evidence = json.loads(receipt.read_text())
+    require(evidence['images'] == {key: pins[key] for key in ('boot_a', 'vbmeta_a')}
+            and evidence['new_root_signature_verified'] is True, 'Verified kernel and matching root metadata')
+    return {'stock_kernel': False, 'kernel_forwarding_and_idle_patch_included': True,
+            'kernel_release': evidence['kernel']['gki_release'], 'kernel_compatibility_receipt_sha256': digest(receipt)}
+
+
+def package(source, work, output, rows, pins, label=None, *, stock_kernel=False):
     verify_native.check_probe(work)
+    metadata = kernel_metadata(work, rows, pins, stock_kernel)
+    require(not os.path.lexists(output) and not os.path.lexists(output.with_suffix('.zip.sha256')),
+            'Preserve existing ZIP and checksum')
     require(json.loads((work / 'system-verified.json').read_text())['images'] == pins
             and all(digest(work / 'signed' / (name[:-2] + '.img')) == pin for name, pin in pins.items()),
             'Verified images changed after complete filesystem and AVB verification')
@@ -254,6 +276,15 @@ def package(source, work, output, rows, pins, label=None):
         rp.audit(temp, True, require_full_physical=True)
         with zipfile.ZipFile(source) as before, zipfile.ZipFile(temp) as after:
             require(before.namelist() == after.namelist(), 'Retained recovery ZIP member order')
+            if stock_kernel:
+                original = before.read('images/boot_a.img')
+                require(original == after.read('images/boot_a.img') and
+                        before.read('images/vbmeta_a.img') == after.read('images/vbmeta_a.img'),
+                        'Original boot and root vbmeta bytes')
+                size = struct.unpack_from('<I', original, 8)[0]
+                require(original[:8] == b'ANDROID!' and
+                        hashlib.sha256(original[4096:4096 + size]).hexdigest() == metadata['kernel_sha256'],
+                        'Original Global kernel payload')
             changed = {'manifest', rp.INSTALLER, *('images/' + n + '.img' for n in pins)}
             for info in before.infolist():
                 other = after.getinfo(info.filename)
@@ -275,8 +306,7 @@ def package(source, work, output, rows, pins, label=None):
         'charge_limit_pause_resume_bridge_included': True,
         'uniperf_and_custom_game_sensitivity_ported': False,
         'new_rom_flashed': False,
-        'kernel_forwarding_and_idle_patch_included': True,
-        'kernel_compatibility_receipt_sha256': digest(work / 'kernel/verified.json'),
+        **metadata,
         'kernel_boot_and_packet_capture_tested': False,
         'battery_idle_improvement_measured': False,
         'live_package_test_receipt_sha256': digest(work / 'oppo-removal-tested.json'),
@@ -295,20 +325,26 @@ def main():
     parser.add_argument('--work', type=Path, default=PROJECT / '.ishtar-work/global-release')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--device-test', type=Path, default=PROJECT / INPUTS['package_test_receipt'])
-    parser.add_argument('--kernel-build', type=Path, default=PROJECT / '.ishtar-work/tethering/kernel-build',
+    kernel = parser.add_mutually_exclusive_group()
+    kernel.add_argument('--kernel-build', type=Path, default=PROJECT / '.ishtar-work/tethering/kernel-build',
                         help='Kernel output verified by kernel_verify.py')
+    kernel.add_argument('--stock-kernel', action='store_true', help='Retain the original Global boot and root vbmeta')
     parser.add_argument('--serial', required=True)
     args = parser.parse_args()
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,31}', args.label) is not None, 'Safe release label')
     require(args.label != INPUTS['base_label'] and len(args.label) == len(INPUTS['base_label']),
             'New release label fits the fixed archive layout')
-    args.output = args.output or PROJECT / 'patched' / (NAME + args.label + '.zip')
+    folder = PROJECT / 'patched'
+    if args.stock_kernel:
+        folder = folder / 'stock-kernel'
+    args.output = args.output or folder / (NAME + args.label + '.zip')
     for field in ('root', 'prior', 'source', 'framework_input', 'work', 'output', 'device_test', 'kernel_build'):
         setattr(args, field, getattr(args, field).resolve())
     for path in (args.work, args.output, args.output.with_suffix('.zip.sha256')):
         require(not os.path.lexists(path), 'Refusing overwrite ' + str(path))
     pins, rows = baseline(args.prior, args.source)
-    kernel_verify.verify(args.kernel_build)
+    if not args.stock_kernel:
+        kernel_verify.verify(args.kernel_build)
     device = json.loads(args.device_test.read_text())
     require(all(device.get(n) is True for n in ('both_oppo_packages_disabled', 'data_preserved',
             'regular_install_update_uninstall_passed', 'app_market_and_native_installer_preserved',
@@ -337,13 +373,14 @@ def main():
             run_stage(name, command, args.work, env)
     verify_native.check_probe(args.work)
     images = image(args.root, args.prior, args.work, rows)
-    images.update(kernel_port.build(args.root, args.source, args.work, rows, args.kernel_build))
-    receipt = json.loads((args.work / 'system-verified.json').read_text())
-    receipt['images'] = images
-    receipt['kernel_receipt_sha256'] = digest(args.work / 'kernel/verified.json')
-    write_json(args.work / 'system-verified.json', receipt)
+    if not args.stock_kernel:
+        images.update(kernel_port.build(args.root, args.source, args.work, rows, args.kernel_build))
+        receipt = json.loads((args.work / 'system-verified.json').read_text())
+        receipt['images'] = images
+        receipt['kernel_receipt_sha256'] = digest(args.work / 'kernel/verified.json')
+        write_json(args.work / 'system-verified.json', receipt)
     require(source_pins() == pins, 'Sources unchanged during release image build')
-    package(args.source, args.work, args.output, rows, images, args.label)
+    package(args.source, args.work, args.output, rows, images, args.label, stock_kernel=args.stock_kernel)
     require(source_pins() == pins, 'Sources unchanged during release packaging')
 
 

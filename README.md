@@ -8,6 +8,15 @@ All runtime helpers and host DEX patchers live in [IshtarPort.java](IshtarPort.j
 
 The [December 29 Xiaomi vendor audit](XIAOMI_VENDOR_AUDIT.md) compares the actual stock OTA with Global V18, records the hardware inventory and identifies additional touch, IR and charging integration work. The [connection review](CONNECTIONS.md) records the subsequent touch, game lifecycle, charging, display and haptic bridges and their validation limits. The [recovery sources](recovery/README.md) include the installer helper and complete Skyward port patch.
 
+To retain the Global ROM's original kernel and root vbmeta, use this build mode.
+It writes to `patched/stock-kernel/` and checks the original boot and vbmeta bytes
+after auditing all fourteen images. The tethering and idle kernel patches are inactive.
+
+```sh
+sh ishtar-port/build.sh --release --label V21 --stock-kernel --serial DEVICE_SERIAL \
+    --work "$PWD/.ishtar-work/stock-kernel-release"
+```
+
 The Global recovery pipeline accepts the verified kernel output described in
 [the kernel build notes](kernel/README.md). Build that output first, then run:
 
