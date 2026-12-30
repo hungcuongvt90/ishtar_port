@@ -1,21 +1,19 @@
 # Global recovery release
 
-ZIP label: **V21**. Active source files and the `main` branch use stable names.
+ZIP label: **V22**. Production source names remain versionless.
 
-Archive: `ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V21.zip`
+Archive: `ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V22.zip`
 
-Size: 9,932,336,783 bytes.
+The archive and its adjacent `.zip.sha256` file are published under the workspace's `patched/` directory. The complete build result is recorded in `.ishtar-work/kernel-release/release-verified.json`, with separate framework, phone-probe, system-image and kernel receipts. Publication requires every required check to succeed. Existing V21 and earlier archives are preserved; the V21 digest remains recorded in [the prior published-build receipt](references/connection-review/published-build.json).
 
-SHA-256: `fab8a26959ddacc8972de0e98b3c0e2253a0788a1c942b207f29e572e5c8bfb5`
+This release target adds the stock Xiaomi OTG Settings connection, the read-only 90 W wired specification, scoped kernel TTL/hop-limit compensation for hotspot and USB tethering, and the existing kernel power-efficient workqueue option. The exact GKI source, compiler, original module certificate and ABI are pinned in [the kernel inputs](kernel/inputs.json). No charging-rate cap, frequency limit or thermal override is introduced.
 
-Runtime/build code commit: `18b2daf71e7ad415503818ea9621261e976015c1`. Subsequent source changes record review evidence and release documentation.
+The consolidated Java bundle retains the display, haptic, touch, charging, Android Auto, Photos, sensor and IR ports. The Find X boot animation, Phone Manager/StdSP relocation, signed App Market, native installer behavior and user-validated OPPO Cloud restore configuration are carried forward. The release pipeline checks every retained filesystem path, byte and attribute and all fourteen recovery images.
 
-This build contains the consolidated display, haptic, touch-direction/game lifecycle and charging bridges, the trimmed Find X boot animation, and the audited Phone Manager/StdSP relocation. Existing Android Auto edits, Photos hooks/assets, sensor adapters, signed App Market, installer behavior and user-validated OPPO Cloud restore configuration are preserved. Both removed package trees remain outside APK scan roots as references.
+Kernel verification requires the original 8,575 kernel symbol CRCs and original module trust certificate, full LTO/CFI and module signature protection. The new root metadata uses the existing local development key while preserving the base flags, rollback levels and unrelated descriptors. The pinned base has disabled-verification flags and a modified invalid OEM signature; this package continues to require an unlocked development device.
 
-Validation passed: 178 host tests, 20 recovery-helper tests, full rebuilt-framework disposable phone probes, 87 registered data sensors plus the dynamic-sensor metadata entry, every byte/attribute/path in the intended 12,203-path system tree, AVB, EROFS checks and all fourteen recovery images. The rebuilt hook graph resolves 14 helpers and 738 references with ten retained fingerprint originals.
+Host tests and disposable ART probes do not establish physical operation with a newly flashed kernel. Kernel boot on the phone, captured tethered TTL/hop limit, unplugged idle drain, and physical OTG, charging, touch, haptic and display checks remain pending. Receipts retain explicit false values for the kernel boot, packet-capture and measured battery checks. Prior user confirmation of working OPPO Cloud restore is preserved evidence, rather than a new restore test with this archive.
 
-The additional review found unmapped OTG controls, the OEM AOD panel light-mode command and charging-spec configuration reads. Custom game sensitivity/smoothness and UniPerf integration also remain unresolved. See [the connection review](CONNECTIONS.md#further-endpoint-review) for exact callers and limits. These endpoints are not represented as completed ports by the successful build checks.
+AOD panel light mode is skipped at the user's request. Custom game sensitivity/smoothness and UniPerf integration remain unmapped. CN has separate donor and tethering APEX contracts; the Global archive does not establish CN support for the new kernel integration. See [the connection review](CONNECTIONS.md) for the verified mappings and remaining limits.
 
-The new ROM has not been flashed. Touch, charging, haptic and display behavior with the new framework still requires physical validation after flashing. Prior user confirmation of working OPPO Cloud restore is preserved evidence; it is not a new restore test with this archive.
-
-The ZIP and checksum are under the workspace's `patched/` directory. ROM images, input archives, temporary build files and signing keys are excluded from Git. [The machine-readable release record](references/connection-review/published-build.json) records the image and probe/source receipt hashes.
+ROM images, input archives, temporary build files and signing keys remain excluded from Git. All production Java helpers and DEX patchers are consolidated in [IshtarPort.java](IshtarPort.java).

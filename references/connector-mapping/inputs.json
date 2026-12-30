@@ -1,0 +1,26 @@
+{
+  ".ishtar-work/connection-review/Settings.apk": {
+    "bytes": 281719315,
+    "sha256": "d0eeb92a323188c3214b70151280f79b89acff54537b0911569c535664459f30"
+  },
+  ".ishtar-work/connection-review/oplus-services.jar": {
+    "bytes": 31242576,
+    "sha256": "29eada675c6cc1e86b75f30fed4ccfe399b53dd60b358de88acbe8ef23ce07ef"
+  },
+  ".ishtar-work/connector-mapping/MiSettings.apk": {
+    "bytes": 118401818,
+    "sha256": "a76f1da1d23b6c8a7fedd7812974e586b945d5ee7775b05481d91023144586bd"
+  },
+  ".ishtar-work/connector-mapping/oplus-charger-interface.jar": {
+    "bytes": 63558,
+    "sha256": "d957156334f380e1d31feea549eff8e9b9f111a47c6e34a4a688e25d0c5354c9"
+  },
+  ".ishtar-work/v21-development/gap-audit/candidates/port-micharge-impl.so": {
+    "bytes": 80064,
+    "sha256": "edb362cc3d265f707ddcb0f33f645268fa6334aa823a3c84fe8a6339857c72ec"
+  },
+  ".ishtar-work/vendor-audit-20261229/candidates/miui-framework.jar": {
+    "bytes": 7506310,
+    "sha256": "32019058d805ca021e36525058e9648fa5da62cef13021df333968332f58c5dd"
+  }
+}

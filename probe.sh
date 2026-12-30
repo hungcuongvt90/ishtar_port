@@ -24,7 +24,7 @@ javac --release 8 -Xlint:-options -g:none -cp "$v/build/touch/classes:$v/build/s
  "$src/tests/PhotosEarlyCheck.java" "$src/tests/PhotosEarlyApplication.java" "$src/tests/CloudPropertiesCheck.java" \
  "$src/tests/PhotosClusterCheck.java" "$src/tests/PanelRoutingCheck.java" "$src/tests/PermissionOverlayCheck.java" \
  "$src/tests/CloudRestoreCheck.java" "$src/tests/SettingsUiCheck.java" "$src/tests/HapticsCheck.java" \
- "$src/tests/NativeHardwareCheck.java" "$src/tests/ProbeMain.java"
+ "$src/tests/NativeHardwareCheck.java" "$src/tests/ChargerBridgeCheck.java" "$src/tests/TetheringCheck.java" "$src/tests/ProbeMain.java"
 python3 -B - "$p" "$bt/d8" <<'PY'
 from pathlib import Path
 import subprocess,sys,zipfile
@@ -84,7 +84,7 @@ for item in "$v/permission-overlay/IshtarPermissionControllerOverlay.apk" "$v/pe
     adb -s "$serial" push -Z "$item" "$d/permission-overlay/"
 done
 adb -s "$serial" shell "cd $d && chmod 444 *.dex *.jar *.apk run.sh android-auto/*"
-for test in android.app.HapticsCheck com.android.server.NativeHardwareCheck android.app.CloudRestoreCheck android.app.SettingsUiCheck \
+for test in android.app.TetheringCheck android.os.ChargerBridgeCheck android.app.HapticsCheck com.android.server.NativeHardwareCheck android.app.CloudRestoreCheck android.app.SettingsUiCheck \
  com.android.server.display.color.PanelRoutingCheck FrameworkBundleCheck FrameworkRuntimeCheck FodRuntimeCheck \
  com.android.server.display.color.PanelProfileChecks android.hardware.MotionChecks \
  com.android.server.IndicatorLayoutCheck android.app.PhoneRowsCheck android.app.ParkedAppsCheck \

@@ -1,0 +1,559 @@
+# String operands are JSON-quoted; other instructions retain the DexTrace output.
+classes13.dex|Lcom/oplus/settings/appfunctions/AboutDeviceDeviceStateConfig;->getBatteryInfo(Landroid/content/Context;)Ljava/lang/String; regs=13
+  0: invoke-static v12 Lcom/oplus/settings/utils/SettingsUtils;->isPhoneInfoEncryption(Landroid/content/Context;)Z
+  3: move-result v11
+  4: const-string v0 "getString(...)"
+  6: if-eqz v11 offset=13
+  8: const v11 #2132088823
+  11: invoke-virtual v12 v11 Landroid/content/Context;->getString(I)Ljava/lang/String;
+  14: move-result-object v11
+  15: invoke-static v11 v0 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  18: return-object v11
+  19: new-instance v1 Ljava/util/ArrayList;
+  21: invoke-direct v1 Ljava/util/ArrayList;-><init>()V
+  24: invoke-static v12 Lcom/oplus/settings/feature/deviceinfo/DeviceInfoUtils;->getBatteryContent(Landroid/content/Context;)Ljava/lang/String;
+  27: move-result-object v11
+  28: invoke-static v11 Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+  31: move-result v2
+  32: if-nez v2 offset=8
+  34: invoke-static v11 Lkotlin/jvm/internal/Intrinsics;->checkNotNull(Ljava/lang/Object;)V
+  37: invoke-interface v1 v11 Ljava/util/List;->add(Ljava/lang/Object;)Z
+  40: sget-object v11 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController;->Companion:Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController$Companion;
+  42: invoke-virtual v11 v12 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController$Companion;->isPreferenceSupport(Landroid/content/Context;)Z
+  45: move-result v11
+  46: if-eqz v11 offset=126
+  48: new-instance v2 Ljava/util/ArrayList;
+  50: invoke-direct v2 Ljava/util/ArrayList;-><init>()V
+  53: invoke-static Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWiredChargVisible()Z
+  56: move-result v11
+  57: const/16 v3 #18
+  59: if-eqz v11 offset=45
+  61: const/4 v11 #2
+  62: const/4 v4 #0
+  63: invoke-static v11 v4 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String;
+  66: move-result-object v11
+  67: const-string v4 "getChgConfig(...)"
+  69: invoke-static v11 v4 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  72: invoke-static v11 Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+  75: move-result v11
+  76: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  79: move-result v4
+  80: if-eqz v4 offset=3
+  82: move v11 v3
+  83: invoke-static v11 Ljava/lang/String;->valueOf(I)Ljava/lang/String;
+  86: move-result-object v11
+  87: filled-new-array v11 [Ljava/lang/Object;
+  90: move-result-object v11
+  91: const v4 #2132087163
+  94: invoke-virtual v12 v4 v11 Landroid/content/Context;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  97: move-result-object v11
+  98: invoke-static v11 v0 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  101: invoke-interface v2 v11 Ljava/util/List;->add(Ljava/lang/Object;)Z
+  104: invoke-static v12 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getWirelessNumber(Landroid/content/Context;)I
+  107: move-result v11
+  108: invoke-static v12 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargeVisibility(Landroid/content/Context;)Z
+  111: move-result v4
+  112: if-eqz v4 offset=37
+  114: invoke-static v12 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargVisible(Landroid/content/Context;)Z
+  117: move-result v4
+  118: if-eqz v4 offset=31
+  120: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  123: move-result v4
+  124: if-eqz v4 offset=3
+  126: goto offset=2
+  127: move v3 v11
+  128: invoke-static v3 Ljava/lang/String;->valueOf(I)Ljava/lang/String;
+  131: move-result-object v11
+  132: filled-new-array v11 [Ljava/lang/Object;
+  135: move-result-object v11
+  136: const v3 #2132087164
+  139: invoke-virtual v12 v3 v11 Landroid/content/Context;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  142: move-result-object v11
+  143: invoke-static v11 v0 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  146: invoke-interface v2 v11 Ljava/util/List;->add(Ljava/lang/Object;)Z
+  149: invoke-interface v2 Ljava/util/Collection;->isEmpty()Z
+  152: move-result v11
+  153: if-nez v11 offset=19
+  155: const/16 v9 #62
+  157: const/4 v10 #0
+  158: const-string v3 " + "
+  160: const/4 v4 #0
+  161: const/4 v5 #0
+  162: const/4 v6 #0
+  163: const/4 v7 #0
+  164: const/4 v8 #0
+  165: invoke-static/range v2.. count=9 Lkotlin/collections/CollectionsKt;->joinToString$default(Ljava/lang/Iterable;Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;ILjava/lang/CharSequence;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
+  168: move-result-object v11
+  169: invoke-interface v1 v11 Ljava/util/List;->add(Ljava/lang/Object;)Z
+  172: const/16 v8 #62
+  174: const/4 v9 #0
+  175: const-string v2 " + "
+  177: const/4 v3 #0
+  178: const/4 v4 #0
+  179: const/4 v5 #0
+  180: const/4 v6 #0
+  181: const/4 v7 #0
+  182: invoke-static/range v1.. count=9 Lkotlin/collections/CollectionsKt;->joinToString$default(Ljava/lang/Iterable;Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;ILjava/lang/CharSequence;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
+  185: move-result-object v11
+  186: return-object v11
+classes13.dex|Lcom/oplus/settings/feature/deviceinfo/DeviceBatteryAndChargeInfoItemPreference;->bindChargeSpecs(Landroid/view/View;Landroid/widget/TextView;)V regs=14
+  0: sget-object v0 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController;->Companion:Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController$Companion;
+  2: invoke-virtual v12 Landroid/view/View;->getContext()Landroid/content/Context;
+  5: move-result-object v1
+  6: const-string v2 "getContext(...)"
+  8: invoke-static v1 v2 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  11: invoke-virtual v0 v1 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController$Companion;->isPreferenceSupport(Landroid/content/Context;)Z
+  14: move-result v0
+  15: const/16 v1 #8
+  17: if-nez v0 offset=10
+  19: if-nez v13 offset=4
+  21: goto/16 offset=230
+  23: invoke-virtual v13 v1 Landroid/view/View;->setVisibility(I)V
+  26: return-void
+  27: new-instance v2 Ljava/util/ArrayList;
+  29: invoke-direct v2 Ljava/util/ArrayList;-><init>()V
+  32: invoke-static Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWiredChargVisible()Z
+  35: move-result v0
+  36: const-string v3 "getString(...)"
+  38: const/16 v4 #18
+  40: const-string v5 "DeviceBatteryAndChargeInfoItemPreference"
+  42: const/4 v6 #0
+  43: if-eqz v0 offset=77
+  45: const/4 v0 #2
+  46: invoke-static v0 v6 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String;
+  49: move-result-object v0
+  50: const-string v7 "getChgConfig(...)"
+  52: invoke-static v0 v7 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  55: invoke-static v0 Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+  58: move-result v0
+  59: new-instance v7 Ljava/lang/StringBuilder;
+  61: invoke-direct v7 Ljava/lang/StringBuilder;-><init>()V
+  64: const-string/jumbo v8 "wired charging = "
+  67: invoke-virtual v7 v8 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  70: invoke-virtual v7 v0 Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+  73: invoke-virtual v7 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  76: move-result-object v7
+  77: invoke-static v5 v7 Lcom/oplus/settings/utils/LogUtils;->d(Ljava/lang/String;Ljava/lang/String;)V
+  80: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  83: move-result v7
+  84: if-eqz v7 offset=3
+  86: move v0 v4
+  87: invoke-virtual v12 Landroid/view/View;->getContext()Landroid/content/Context;
+  90: move-result-object v7
+  91: invoke-virtual v7 Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+  94: move-result-object v7
+  95: invoke-static v0 Ljava/lang/String;->valueOf(I)Ljava/lang/String;
+  98: move-result-object v0
+  99: filled-new-array v0 [Ljava/lang/Object;
+  102: move-result-object v0
+  103: const v8 #2132087163
+  106: invoke-virtual v7 v8 v0 Landroid/content/res/Resources;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  109: move-result-object v0
+  110: invoke-static v0 v3 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  113: invoke-direct v11 v0 Lcom/oplus/settings/feature/deviceinfo/DeviceBatteryAndChargeInfoItemPreference;->formatChargingPowerUnit(Ljava/lang/String;)Ljava/lang/String;
+  116: move-result-object v0
+  117: invoke-interface v2 v0 Ljava/util/List;->add(Ljava/lang/Object;)Z
+  120: invoke-virtual v12 Landroid/view/View;->getContext()Landroid/content/Context;
+  123: move-result-object v0
+  124: invoke-static v0 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getWirelessNumber(Landroid/content/Context;)I
+  127: move-result v0
+  128: invoke-virtual v12 Landroid/view/View;->getContext()Landroid/content/Context;
+  131: move-result-object v7
+  132: invoke-static v7 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargeVisibility(Landroid/content/Context;)Z
+  135: move-result v7
+  136: if-eqz v7 offset=74
+  138: invoke-virtual v12 Landroid/view/View;->getContext()Landroid/content/Context;
+  141: move-result-object v7
+  142: invoke-static v7 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargVisible(Landroid/content/Context;)Z
+  145: move-result v7
+  146: if-eqz v7 offset=64
+  148: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  151: move-result v7
+  152: if-eqz v7 offset=3
+  154: goto offset=2
+  155: move v4 v0
+  156: invoke-virtual v12 Landroid/view/View;->getContext()Landroid/content/Context;
+  159: move-result-object v0
+  160: invoke-virtual v0 Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+  163: move-result-object v0
+  164: invoke-static v4 Ljava/lang/String;->valueOf(I)Ljava/lang/String;
+  167: move-result-object v7
+  168: filled-new-array v7 [Ljava/lang/Object;
+  171: move-result-object v7
+  172: const v8 #2132087164
+  175: invoke-virtual v0 v8 v7 Landroid/content/res/Resources;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  178: move-result-object v0
+  179: invoke-static v0 v3 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  182: invoke-direct v11 v0 Lcom/oplus/settings/feature/deviceinfo/DeviceBatteryAndChargeInfoItemPreference;->formatChargingPowerUnit(Ljava/lang/String;)Ljava/lang/String;
+  185: move-result-object v11
+  186: invoke-interface v2 v11 Ljava/util/List;->add(Ljava/lang/Object;)Z
+  189: new-instance v11 Ljava/lang/StringBuilder;
+  191: invoke-direct v11 Ljava/lang/StringBuilder;-><init>()V
+  194: const-string/jumbo v0 "wireless charging = "
+  197: invoke-virtual v11 v0 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  200: invoke-virtual v11 v4 Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+  203: invoke-virtual v11 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  206: move-result-object v11
+  207: invoke-static v5 v11 Lcom/oplus/settings/utils/LogUtils;->d(Ljava/lang/String;Ljava/lang/String;)V
+  210: invoke-interface v2 Ljava/util/List;->isEmpty()Z
+  213: move-result v11
+  214: if-eqz v11 offset=9
+  216: if-nez v13 offset=3
+  218: goto offset=33
+  219: invoke-virtual v13 v1 Landroid/view/View;->setVisibility(I)V
+  222: return-void
+  223: if-nez v13 offset=3
+  225: goto offset=4
+  226: invoke-virtual v13 v6 Landroid/view/View;->setVisibility(I)V
+  229: if-nez v13 offset=3
+  231: goto offset=18
+  232: const/16 v9 #62
+  234: const/4 v10 #0
+  235: const-string v3 ""
+
+  237: const/4 v4 #0
+  238: const/4 v5 #0
+  239: const/4 v6 #0
+  240: const/4 v7 #0
+  241: const/4 v8 #0
+  242: invoke-static/range v2.. count=9 Lkotlin/collections/CollectionsKt;->joinToString$default(Ljava/lang/Iterable;Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;ILjava/lang/CharSequence;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
+  245: move-result-object v11
+  246: invoke-virtual v13 v11 Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+  249: if-nez v13 offset=3
+  251: return-void
+  252: invoke-virtual v12 Landroid/view/View;->getResources()Landroid/content/res/Resources;
+  255: move-result-object v11
+  256: const v12 #2131165393
+  259: invoke-virtual v11 v12 Landroid/content/res/Resources;->getDimensionPixelSize(I)I
+  262: move-result v11
+  263: invoke-interface v2 Ljava/util/List;->size()I
+  266: move-result v12
+  267: mul-int/2addr v11 v12
+  268: invoke-virtual v13 v11 Landroid/view/View;->setMinimumHeight(I)V
+  271: return-void
+classes13.dex|Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->updateChargeInfo()V regs=7
+  0: invoke-static Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWiredChargVisible()Z
+  3: move-result v0
+  4: const/16 v1 #8
+  6: const/4 v2 #0
+  7: if-eqz v0 offset=64
+  9: const/4 v0 #2
+  10: invoke-static v0 v2 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String;
+  13: move-result-object v0
+  14: const-string v3 "getChgConfig(...)"
+  16: invoke-static v0 v3 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  19: invoke-static v0 Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+  22: move-result v0
+  23: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMWiredSummary()Lcom/coui/appcompat/textview/COUITextView;
+  26: move-result-object v3
+  27: if-nez v3 offset=3
+  29: goto offset=4
+  30: invoke-virtual v3 v2 Landroid/view/View;->setVisibility(I)V
+  33: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  36: move-result v3
+  37: if-eqz v3 offset=4
+  39: sget v0 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->CONDIFENTIAL_NUMBER:I
+  41: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMWiredSummary()Lcom/coui/appcompat/textview/COUITextView;
+  44: move-result-object v3
+  45: if-nez v3 offset=3
+  47: goto offset=34
+  48: invoke-virtual v6 Landroidx/appcompat/app/AppCompatActivity;->getResources()Landroid/content/res/Resources;
+  51: move-result-object v4
+  52: invoke-static v0 Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  55: move-result-object v0
+  56: filled-new-array v0 [Ljava/lang/Object;
+  59: move-result-object v0
+  60: const v5 #2132087163
+  63: invoke-virtual v4 v5 v0 Landroid/content/res/Resources;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  66: move-result-object v0
+  67: invoke-virtual v3 v0 Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+  70: goto offset=11
+  71: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMWiredSummary()Lcom/coui/appcompat/textview/COUITextView;
+  74: move-result-object v0
+  75: if-nez v0 offset=3
+  77: goto offset=4
+  78: invoke-virtual v0 v1 Landroid/view/View;->setVisibility(I)V
+  81: invoke-static v6 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getWirelessNumber(Landroid/content/Context;)I
+  84: move-result v0
+  85: invoke-static v6 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargeVisibility(Landroid/content/Context;)Z
+  88: move-result v3
+  89: if-eqz v3 offset=56
+  91: invoke-static v6 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargVisible(Landroid/content/Context;)Z
+  94: move-result v3
+  95: if-eqz v3 offset=50
+  97: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMWirelessSummary()Lcom/coui/appcompat/textview/COUITextView;
+  100: move-result-object v3
+  101: if-nez v3 offset=3
+  103: goto offset=4
+  104: invoke-virtual v3 v2 Landroid/view/View;->setVisibility(I)V
+  107: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  110: move-result v3
+  111: if-eqz v3 offset=4
+  113: sget v0 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->CONDIFENTIAL_NUMBER:I
+  115: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMWirelessSummary()Lcom/coui/appcompat/textview/COUITextView;
+  118: move-result-object v3
+  119: if-nez v3 offset=3
+  121: goto offset=34
+  122: invoke-virtual v6 Landroidx/appcompat/app/AppCompatActivity;->getResources()Landroid/content/res/Resources;
+  125: move-result-object v4
+  126: invoke-static v0 Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  129: move-result-object v0
+  130: filled-new-array v0 [Ljava/lang/Object;
+  133: move-result-object v0
+  134: const v5 #2132087164
+  137: invoke-virtual v4 v5 v0 Landroid/content/res/Resources;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  140: move-result-object v0
+  141: invoke-virtual v3 v0 Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+  144: goto offset=11
+  145: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMWirelessSummary()Lcom/coui/appcompat/textview/COUITextView;
+  148: move-result-object v0
+  149: if-nez v0 offset=3
+  151: goto offset=4
+  152: invoke-virtual v0 v1 Landroid/view/View;->setVisibility(I)V
+  155: sget-object v0 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController;->Companion:Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController$Companion;
+  157: invoke-virtual v0 v6 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoController$Companion;->isPreferenceSupport(Landroid/content/Context;)Z
+  160: move-result v0
+  161: if-eqz v0 offset=13
+  163: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMChargeLy()Landroid/widget/LinearLayout;
+  166: move-result-object v6
+  167: if-nez v6 offset=3
+  169: goto offset=11
+  170: invoke-virtual v6 v2 Landroid/view/View;->setVisibility(I)V
+  173: return-void
+  174: invoke-direct v6 Lcom/oplus/settings/feature/deviceinfo/aboutphone/ShareAboutPhoneActivity;->getMChargeLy()Landroid/widget/LinearLayout;
+  177: move-result-object v6
+  178: if-nez v6 offset=3
+  180: return-void
+  181: invoke-virtual v6 v1 Landroid/view/View;->setVisibility(I)V
+  184: return-void
+classes13.dex|Lcom/oplus/settings/feature/deviceinfo/controller/BatteryCapacityRatedController;->getBatteryType(Landroid/content/Context;)Ljava/lang/String; regs=4
+  0: const/16 v0 #21
+  2: const/4 v1 #0
+  3: invoke-static v0 v1 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String;
+  6: move-result-object v0
+  7: new-instance v1 Ljava/lang/StringBuilder;
+  9: invoke-direct v1 Ljava/lang/StringBuilder;-><init>()V
+  12: const-string v2 "battery type = "
+  14: invoke-virtual v1 v2 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  17: invoke-virtual v1 v0 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  20: invoke-virtual v1 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  23: move-result-object v1
+  24: const-string v2 "BatteryCapacityRatedController"
+  26: invoke-static v2 v1 Lcom/oplus/settings/utils/LogUtils;->d(Ljava/lang/String;Ljava/lang/String;)V
+  29: const-string v1 "1"
+  31: invoke-virtual v1 v0 Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  34: move-result v0
+  35: if-eqz v0 offset=16
+  37: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isRLMDevice()Z
+  40: move-result v0
+  41: if-nez v0 offset=10
+  43: const v0 #2132087039
+  46: invoke-virtual v3 v0 Landroid/content/Context;->getString(I)Ljava/lang/String;
+  49: move-result-object v3
+  50: return-object v3
+  51: const/4 v3 #0
+  52: return-object v3
+classes2.dex|Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoItemPreference;->onBindViewHolder(Landroidx/preference/PreferenceViewHolder;)V regs=10
+  0: const-string v0 "holder"
+  2: invoke-static v9 v0 Lkotlin/jvm/internal/Intrinsics;->checkNotNullParameter(Ljava/lang/Object;Ljava/lang/String;)V
+  5: invoke-super v8 v9 Lcom/oplus/settings/widget/preference/SettingJumpPreference;->onBindViewHolder(Landroidx/preference/PreferenceViewHolder;)V
+  8: iget-object v9 v9 Landroidx/recyclerview/widget/RecyclerView$ViewHolder;->itemView:Landroid/view/View;
+  10: const v0 #2131431259
+  13: invoke-virtual v9 v0 Landroid/view/View;->findViewById(I)Landroid/view/View;
+  16: move-result-object v0
+  17: check-cast v0 Landroid/widget/TextView;
+  19: const v1 #2131431260
+  22: invoke-virtual v9 v1 Landroid/view/View;->findViewById(I)Landroid/view/View;
+  25: move-result-object v1
+  26: check-cast v1 Landroid/widget/TextView;
+  28: iget-object v2 v8 Lcom/oplus/settings/widget/preference/SettingJumpPreference;->mContext:Landroid/content/Context;
+  30: invoke-static v2 Lcom/oplus/settings/utils/SettingsUtils;->isPhoneInfoEncryption(Landroid/content/Context;)Z
+  33: move-result v2
+  34: const/16 v3 #8
+  36: if-eqz v2 offset=30
+  38: if-nez v0 offset=3
+  40: goto offset=19
+  41: invoke-virtual v9 Landroid/view/View;->getContext()Landroid/content/Context;
+  44: move-result-object v8
+  45: invoke-virtual v8 Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+  48: move-result-object v8
+  49: const v9 #2132088823
+  52: invoke-virtual v8 v9 Landroid/content/res/Resources;->getString(I)Ljava/lang/String;
+  55: move-result-object v8
+  56: invoke-virtual v0 v8 Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+  59: if-nez v1 offset=3
+  61: return-void
+  62: invoke-virtual v1 v3 Landroid/view/View;->setVisibility(I)V
+  65: return-void
+  66: invoke-static Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWiredChargVisible()Z
+  69: move-result v2
+  70: const-string v4 "DeviceChargeInfoItemPreference"
+  72: const/4 v5 #0
+  73: if-eqz v2 offset=81
+  75: const/4 v2 #2
+  76: invoke-static v2 v5 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String;
+  79: move-result-object v2
+  80: const-string v6 "getChgConfig(...)"
+  82: invoke-static v2 v6 Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+  85: invoke-static v2 Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+  88: move-result v2
+  89: new-instance v6 Ljava/lang/StringBuilder;
+  91: invoke-direct v6 Ljava/lang/StringBuilder;-><init>()V
+  94: const-string/jumbo v7 "wired charging = "
+  97: invoke-virtual v6 v7 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  100: invoke-virtual v6 v2 Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+  103: invoke-virtual v6 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  106: move-result-object v6
+  107: invoke-static v4 v6 Lcom/oplus/settings/utils/LogUtils;->d(Ljava/lang/String;Ljava/lang/String;)V
+  110: if-nez v0 offset=3
+  112: goto offset=4
+  113: invoke-virtual v0 v5 Landroid/view/View;->setVisibility(I)V
+  116: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  119: move-result v6
+  120: if-eqz v6 offset=4
+  122: sget v2 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoItemPreference;->CONDIFENTIAL_NUMBER:I
+  124: if-nez v0 offset=3
+  126: goto offset=34
+  127: invoke-virtual v9 Landroid/view/View;->getContext()Landroid/content/Context;
+  130: move-result-object v6
+  131: invoke-virtual v6 Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+  134: move-result-object v6
+  135: invoke-static v2 Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  138: move-result-object v2
+  139: filled-new-array v2 [Ljava/lang/Object;
+  142: move-result-object v2
+  143: const v7 #2132087163
+  146: invoke-virtual v6 v7 v2 Landroid/content/res/Resources;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  149: move-result-object v2
+  150: invoke-virtual v0 v2 Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+  153: goto offset=7
+  154: if-nez v0 offset=3
+  156: goto offset=4
+  157: invoke-virtual v0 v3 Landroid/view/View;->setVisibility(I)V
+  160: iget-object v0 v8 Lcom/oplus/settings/widget/preference/SettingJumpPreference;->mContext:Landroid/content/Context;
+  162: invoke-static v0 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getWirelessNumber(Landroid/content/Context;)I
+  165: move-result v0
+  166: iget-object v2 v8 Lcom/oplus/settings/widget/preference/SettingJumpPreference;->mContext:Landroid/content/Context;
+  168: invoke-static v2 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargeVisibility(Landroid/content/Context;)Z
+  171: move-result v2
+  172: if-eqz v2 offset=54
+  174: iget-object v8 v8 Lcom/oplus/settings/widget/preference/SettingJumpPreference;->mContext:Landroid/content/Context;
+  176: invoke-static v8 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWirelessChargVisible(Landroid/content/Context;)Z
+  179: move-result v8
+  180: if-eqz v8 offset=46
+  182: if-nez v1 offset=3
+  184: goto offset=4
+  185: invoke-virtual v1 v5 Landroid/view/View;->setVisibility(I)V
+  188: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isConfidentialVersion()Z
+  191: move-result v8
+  192: if-eqz v8 offset=4
+  194: sget v0 Lcom/oplus/settings/feature/deviceinfo/DeviceChargeInfoItemPreference;->CONDIFENTIAL_NUMBER:I
+  196: if-nez v1 offset=3
+  198: goto offset=34
+  199: invoke-virtual v9 Landroid/view/View;->getContext()Landroid/content/Context;
+  202: move-result-object v8
+  203: invoke-virtual v8 Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+  206: move-result-object v8
+  207: invoke-static v0 Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  210: move-result-object v9
+  211: filled-new-array v9 [Ljava/lang/Object;
+  214: move-result-object v9
+  215: const v2 #2132087164
+  218: invoke-virtual v8 v2 v9 Landroid/content/res/Resources;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+  221: move-result-object v8
+  222: invoke-virtual v1 v8 Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+  225: goto offset=7
+  226: if-nez v1 offset=3
+  228: goto offset=4
+  229: invoke-virtual v1 v3 Landroid/view/View;->setVisibility(I)V
+  232: new-instance v8 Ljava/lang/StringBuilder;
+  234: invoke-direct v8 Ljava/lang/StringBuilder;-><init>()V
+  237: const-string/jumbo v9 "wireless charging = "
+  240: invoke-virtual v8 v9 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  243: invoke-virtual v8 v0 Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+  246: invoke-virtual v8 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  249: move-result-object v8
+  250: invoke-static v4 v8 Lcom/oplus/settings/utils/LogUtils;->d(Ljava/lang/String;Ljava/lang/String;)V
+  253: return-void
+classes2.dex|Lcom/oplus/settings/feature/deviceinfo/DeviceInfoUtils;->getBatteryType(Landroid/content/Context;)Ljava/lang/String; regs=4
+  0: const/16 v0 #21
+  2: const/4 v1 #0
+  3: invoke-static v0 v1 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String;
+  6: move-result-object v0
+  7: new-instance v1 Ljava/lang/StringBuilder;
+  9: invoke-direct v1 Ljava/lang/StringBuilder;-><init>()V
+  12: const-string v2 "battery type = "
+  14: invoke-virtual v1 v2 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  17: invoke-virtual v1 v0 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  20: invoke-virtual v1 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  23: move-result-object v1
+  24: const-string v2 "DeviceInfoUtils"
+  26: invoke-static v2 v1 Lcom/oplus/settings/utils/LogUtils;->d(Ljava/lang/String;Ljava/lang/String;)V
+  29: const-string v1 "1"
+  31: invoke-virtual v1 v0 Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  34: move-result v0
+  35: if-eqz v0 offset=16
+  37: invoke-static Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isRLMDevice()Z
+  40: move-result v0
+  41: if-nez v0 offset=10
+  43: const v0 #2132087039
+  46: invoke-virtual v3 v0 Landroid/content/Context;->getString(I)Ljava/lang/String;
+  49: move-result-object v3
+  50: return-object v3
+  51: const/4 v3 #0
+  52: return-object v3
+classes2.dex|Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String; regs=8
+  0: const-string v0 ""
+  2: const-string v1 "android.os.OplusBatteryManager"
+  4: invoke-static v1 Ljava/lang/Class;->forName(Ljava/lang/String;)Ljava/lang/Class;
+  7: move-result-object v1
+  8: const/4 v2 #0
+  9: new-array v3 v2 [Ljava/lang/Class;
+  11: invoke-virtual v1 v3 Ljava/lang/Class;->getDeclaredConstructor([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;
+  14: move-result-object v3
+  15: new-array v2 v2 [Ljava/lang/Object;
+  17: invoke-virtual v3 v2 Ljava/lang/reflect/Constructor;->newInstance([Ljava/lang/Object;)Ljava/lang/Object;
+  20: move-result-object v2
+  21: const-string v3 "getChgConfig"
+  23: sget-object v4 Ljava/lang/Integer;->TYPE:Ljava/lang/Class;
+  25: const-class v5 Ljava/lang/String;
+  27: filled-new-array v4 v5 v4 [Ljava/lang/Class;
+  30: move-result-object v4
+  31: invoke-virtual v1 v3 v4 Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+  34: move-result-object v1
+  35: invoke-static v6 Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  38: move-result-object v6
+  39: invoke-static v7 Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  42: move-result-object v7
+  43: filled-new-array v6 v0 v7 [Ljava/lang/Object;
+  46: move-result-object v6
+  47: invoke-virtual v1 v2 v6 Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+  50: move-result-object v6
+  51: check-cast v6 Ljava/lang/String;
+  53: return-object v6
+  54: move-exception v6
+  55: new-instance v7 Ljava/lang/StringBuilder;
+  57: invoke-direct v7 Ljava/lang/StringBuilder;-><init>()V
+  60: const-string v1 "getChgConfig fail ! exception = "
+  62: invoke-virtual v7 v1 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  65: invoke-virtual v7 v6 Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  68: invoke-virtual v7 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  71: move-result-object v6
+  72: const-string v7 "OplusDeviceInfoUtils"
+  74: invoke-static v7 v6 Lcom/oplus/settings/utils/LogUtils;->e(Ljava/lang/String;Ljava/lang/String;)V
+  77: return-object v0
+classes2.dex|Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->isWiredChargVisible()Z regs=3
+  0: const/4 v0 #2
+  1: const/4 v1 #0
+  2: invoke-static v0 v1 Lcom/oplus/settings/utils/OplusDeviceInfoUtils;->getChgConfig(II)Ljava/lang/String;
+  5: move-result-object v0
+  6: invoke-static v0 Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+  9: move-result v2
+  10: if-nez v2 offset=12
+  12: invoke-static v0 Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+  15: move-result v0
+  16: const/16 v2 #30
+  18: if-le v0 v2 offset=4
+  20: const/4 v0 #1
+  21: return v0
+  22: return v1

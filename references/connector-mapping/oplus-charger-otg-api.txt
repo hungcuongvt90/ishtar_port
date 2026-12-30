@@ -1,0 +1,14 @@
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Default;->getPsyOtgOnline()I regs=2
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Default;->getPsyOtgSwitch()I regs=2
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Default;->setPsyOtgSwitch(Ljava/lang/String;)I regs=3
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Stub$Proxy;->getPsyOtgOnline()I regs=6
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Stub$Proxy;->getPsyOtgSwitch()I regs=6
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Stub$Proxy;->setPsyOtgSwitch(Ljava/lang/String;)I regs=7
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Stub;->getDefaultTransactionName(I)Ljava/lang/String; regs=2
+  107: const-string v0 setPsyOtgSwitch
+  248: const-string v0 getPsyOtgSwitch
+  251: const-string v0 getPsyOtgOnline
+classes.dex|Lvendor/oplus/hardware/charger/ICharger$Stub;->onTransact(ILandroid/os/Parcel;Landroid/os/Parcel;I)Z regs=10
+  624: invoke-virtual v5 v0 Lvendor/oplus/hardware/charger/ICharger$Stub;->setPsyOtgSwitch(Ljava/lang/String;)I
+  1283: invoke-virtual v5 Lvendor/oplus/hardware/charger/ICharger$Stub;->getPsyOtgSwitch()I
+  1295: invoke-virtual v5 Lvendor/oplus/hardware/charger/ICharger$Stub;->getPsyOtgOnline()I

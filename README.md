@@ -4,16 +4,18 @@ See [the current recovery release record](RELEASE.md) for the archive checksum, 
 
 The active source and build commands use stable feature names. ZIPs and installer metadata carry release labels; select the output label with `--label` or [release-inputs.json](release-inputs.json). Historical archives and their verified input paths retain their original labels. See [the Global/CN build and Cloud restore history](docs/releases/V20.md).
 
-All runtime helpers and host DEX patchers live in [IshtarPort.java](IshtarPort.java), the only production Java source. The build exports 26 temporary compilation units inside its work directory. Host classes use feature names such as `AppHooks`, `SensorHooks` and `CompatibilityHooks`. The 19 former standalone sources are preserved byte for byte under [references/standalone-java](references/standalone-java/preserved.json). The [source preservation index](references/source-layout/preserved.json) records every original source, the stable replacement path and its checksummed `.reference` copy. No original port code was discarded. The CN IR Remote port and bundled Android Auto 18.2.664664 are carried forward from [the port release history](docs/releases/V19.md).
+All runtime helpers and host DEX patchers live in [IshtarPort.java](IshtarPort.java), the only production Java source. The build exports 28 temporary compilation units inside its work directory. Host classes use feature names such as `AppHooks`, `SensorHooks` and `CompatibilityHooks`. The 19 former standalone sources are preserved byte for byte under [references/standalone-java](references/standalone-java/preserved.json). The [source preservation index](references/source-layout/preserved.json) records every original source, the stable replacement path and its checksummed `.reference` copy. No original port code was discarded. The CN IR Remote port and bundled Android Auto 18.2.664664 are carried forward from [the port release history](docs/releases/V19.md).
 
 The [December 29 Xiaomi vendor audit](XIAOMI_VENDOR_AUDIT.md) compares the actual stock OTA with Global V18, records the hardware inventory and identifies additional touch, IR and charging integration work. The [connection review](CONNECTIONS.md) records the subsequent touch, game lifecycle, charging, display and haptic bridges and their validation limits. The [recovery sources](recovery/README.md) include the installer helper and complete Skyward port patch.
 
-The current Global recovery pipeline is:
+The Global recovery pipeline accepts the verified kernel output described in
+[the kernel build notes](kernel/README.md). Build that output first, then run:
 
 ```sh
 export ANDROID_HOME="$HOME/Documents/workspace/work/android_sdk_root"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-sh ishtar-port/build.sh --release --label V21 --serial DEVICE_SERIAL \
+sh ishtar-port/build.sh --release --label V22 --serial DEVICE_SERIAL \
+    --kernel-build NEW_KERNEL_OUTPUT \
     --work "$PWD/.ishtar-work/global-release"
 ```
 

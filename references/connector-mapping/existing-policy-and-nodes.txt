@@ -1,0 +1,18 @@
+(allow hal_micharge_default system_server_33_0 (binder (call)))
+(allow system_app_33_0 hal_micharge_hwservice (hwservice_manager (find)))
+(allow system_app_33_0 hal_micharge_default (binder (call)))
+(allow system_server_33_0 hal_micharge_hwservice (hwservice_manager (find)))
+(allow system_server_33_0 hal_micharge_default (binder (call transfer)))
+
+    chown system system /sys/class/power_supply/battery/cc_toggle
+    chown system system /sys/class/power_supply/battery/otg_ui_support
+    chown system system /sys/class/power_supply/battery/cid_status
+    chown system system /sys/class/qcom-battery/cc_toggle
+    chown system system /sys/class/qcom-battery/otg_ui_support
+    chown system system /sys/class/qcom-battery/cid_status
+    chmod 0660 /sys/class/power_supply/battery/cc_toggle
+    chmod 0440 /sys/class/power_supply/battery/otg_ui_support
+    chmod 0440 /sys/class/power_supply/battery/cid_status
+    chmod 0660 /sys/class/qcom-battery/cc_toggle
+    chmod 0440 /sys/class/qcom-battery/otg_ui_support
+    chmod 0440 /sys/class/qcom-battery/cid_status

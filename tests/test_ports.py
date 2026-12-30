@@ -28,7 +28,7 @@ class PortReleaseTests(test_recovery_verified.RecoveryVerifiedTests):
 
 class PortTests(TestCase):
     def test_canonical_export_and_preserved_reference_files(self):
-        self.assertEqual(len(sources.UNITS),26)
+        self.assertEqual(len(sources.UNITS),28)
         with TemporaryDirectory() as td:
             folder=Path(td)/'export';sources.export(folder)
             self.assertEqual({p.name for p in folder.iterdir()},sources.UNITS)
@@ -38,7 +38,7 @@ class PortTests(TestCase):
                                 'IshtarPhoneApps.java','IshtarParkedApps.java','IshtarPanel.java',
                                 'IshtarScreen.java','PanelHooks.java','IshtarAppFixes.java','AppHooks.java',
                                 'IshtarHaptics.java','HapticHooks.java','IshtarTouch.java','TouchHooks.java',
-                                'IshtarReverse.java','ReverseHooks.java'):
+                                'IshtarReverse.java','ReverseHooks.java','IshtarCharger.java','IshtarTethering.java'):
                     original = (sources.REFERENCES/(reference_name(name)+'.reference')).read_text()
                     self.assertEqual(normalize_java(original), sources.source_text(name))
             saved=json.loads((sources.REFERENCES/'preserved.json').read_text())

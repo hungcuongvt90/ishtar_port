@@ -1,0 +1,631 @@
+# String operands are JSON-quoted; other instructions retain the DexTrace output.
+classes2.dex|Lcom/android/settings/MiuiWirelessSettings;->updateOtgStatus()V regs=4
+  0: iget-object v0 v3 Lcom/android/settings/MiuiWirelessSettings;->mOtgCheckbox:Lcom/android/settings/wireless/OTGCheckBoxPreference;
+  2: if-eqz v0 offset=55
+  4: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  7: move-result-object v0
+  8: invoke-virtual v0 Lmiui/util/IOtgSwitch;->getOtgStatus()I
+  11: move-result v0
+  12: if-nez v0 offset=4
+  14: const/4 v0 #1
+  15: goto offset=2
+  16: const/4 v0 #0
+  17: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  20: move-result v1
+  21: if-eqz v1 offset=21
+  23: invoke-static Lcom/android/settings/utils/OtgUtils;->isChecked()Z
+  26: move-result v0
+  27: invoke-static Lcom/android/settings/utils/OtgUtils;->isEnable()Z
+  30: move-result v1
+  31: iget-object v2 v3 Lcom/android/settings/MiuiWirelessSettings;->mOtgCheckbox:Lcom/android/settings/wireless/OTGCheckBoxPreference;
+  33: invoke-virtual v2 v1 Landroidx/preference/Preference;->setEnabled(Z)V
+  36: invoke-direct v3 v1 Lcom/android/settings/MiuiWirelessSettings;->getEnableState(Z)I
+  39: move-result v1
+  40: iput v1 v3 Lcom/android/settings/MiuiWirelessSettings;->lastEnableState:I
+  42: iget-object v1 v3 Lcom/android/settings/MiuiWirelessSettings;->mOtgCheckbox:Lcom/android/settings/wireless/OTGCheckBoxPreference;
+  44: invoke-virtual v1 v0 Lcom/android/settings/wireless/OTGCheckBoxPreference;->setChecked(Z)V
+  47: iget-object v1 v3 Lcom/android/settings/MiuiWirelessSettings;->mOtgCheckbox:Lcom/android/settings/wireless/OTGCheckBoxPreference;
+  49: invoke-virtual v1 v3 Landroidx/preference/Preference;->setOnPreferenceChangeListener(Landroidx/preference/Preference$OnPreferenceChangeListener;)V
+  52: if-eqz v0 offset=5
+  54: invoke-direct v3 Lcom/android/settings/MiuiWirelessSettings;->sendDelayUpdateMsg()V
+  57: return-void
+classes2.dex|Lcom/android/settings/MiuiWirelessSettings;->onCreate(Landroid/os/Bundle;)V regs=4
+  0: invoke-super v2 v3 Lcom/android/settings/dashboard/DashboardFragment;->onCreate(Landroid/os/Bundle;)V
+  3: const-string v3 "android.settings.NFC_SETTINGS"
+  5: invoke-virtual v2 Lcom/android/settings/SettingsPreferenceFragment;->getIntent()Landroid/content/Intent;
+  8: move-result-object v0
+  9: invoke-virtual v0 Landroid/content/Intent;->getAction()Ljava/lang/String;
+  12: move-result-object v0
+  13: invoke-virtual v3 v0 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  16: move-result v3
+  17: iput-boolean v3 v2 Lcom/android/settings/MiuiWirelessSettings;->mScroll2Nfc:Z
+  19: goto offset=4
+  20: const/4 v3 #0
+  21: iput-boolean v3 v2 Lcom/android/settings/MiuiWirelessSettings;->mScroll2Nfc:Z
+  23: const-string/jumbo v3 "otg_button"
+  26: invoke-virtual v2 v3 Landroidx/preference/PreferenceFragmentCompat;->findPreference(Ljava/lang/CharSequence;)Landroidx/preference/Preference;
+  29: move-result-object v0
+  30: check-cast v0 Lcom/android/settings/wireless/OTGCheckBoxPreference;
+  32: iput-object v0 v2 Lcom/android/settings/MiuiWirelessSettings;->mOtgCheckbox:Lcom/android/settings/wireless/OTGCheckBoxPreference;
+  34: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  37: move-result v0
+  38: if-nez v0 offset=17
+  40: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  43: move-result-object v0
+  44: invoke-virtual v0 Lmiui/util/IOtgSwitch;->isOtgSupported()Z
+  47: move-result v0
+  48: if-eqz v0 offset=3
+  50: goto offset=5
+  51: invoke-virtual v2 v3 Lcom/android/settings/SettingsPreferenceFragment;->removePreference(Ljava/lang/String;)Z
+  54: goto offset=37
+  55: iget-object v3 v2 Lcom/android/settings/MiuiWirelessSettings;->mOtgCheckbox:Lcom/android/settings/wireless/OTGCheckBoxPreference;
+  57: invoke-virtual v2 Landroidx/fragment/app/Fragment;->getActivity()Landroidx/fragment/app/FragmentActivity;
+  60: move-result-object v0
+  61: invoke-virtual v0 Landroid/app/Activity;->getResources()Landroid/content/res/Resources;
+  64: move-result-object v0
+  65: sget v1 Lcom/android/settings/R$string;->otg_new_tip:I
+  67: invoke-virtual v0 v1 Landroid/content/res/Resources;->getString(I)Ljava/lang/String;
+  70: move-result-object v0
+  71: const/16 v1 #10
+  73: invoke-static v1 Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  76: move-result-object v1
+  77: filled-new-array v1 [Ljava/lang/Object;
+  80: move-result-object v1
+  81: invoke-static v0 v1 Ljava/lang/String;->format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
+  84: move-result-object v0
+  85: invoke-virtual v3 v0 Landroidx/preference/Preference;->setSummary(Ljava/lang/CharSequence;)V
+  88: invoke-direct v2 Lcom/android/settings/MiuiWirelessSettings;->registerUsbReceiver()V
+  91: return-void
+classes2.dex|Lcom/android/settings/MiuiWirelessSettings;->onPreferenceChange(Landroidx/preference/Preference;Ljava/lang/Object;)Z regs=4
+  0: const-string/jumbo v0 "otg_button"
+  3: invoke-virtual v2 Landroidx/preference/Preference;->getKey()Ljava/lang/String;
+  6: move-result-object v2
+  7: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  10: move-result v2
+  11: if-eqz v2 offset=30
+  13: check-cast v3 Ljava/lang/Boolean;
+  15: invoke-virtual v3 Ljava/lang/Boolean;->booleanValue()Z
+  18: move-result v2
+  19: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  22: move-result v3
+  23: if-eqz v3 offset=11
+  25: invoke-static v2 Lcom/android/settings/utils/OtgUtils;->setCheck(Z)V
+  28: if-eqz v2 offset=13
+  30: invoke-direct v1 Lcom/android/settings/MiuiWirelessSettings;->sendDelayUpdateMsg()V
+  33: goto offset=8
+  34: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  37: move-result-object v1
+  38: invoke-virtual v1 v2 Lmiui/util/IOtgSwitch;->setOtgEnabled(Z)I
+  41: const/4 v1 #1
+  42: return v1
+classes2.dex|Lcom/android/settings/OtgSettings;->-$$Nest$mupdateOtgStatus(Lcom/android/settings/OtgSettings;)V regs=1
+  0: invoke-direct v0 Lcom/android/settings/OtgSettings;->updateOtgStatus()V
+  3: return-void
+classes2.dex|Lcom/android/settings/OtgSettings;->updateOtgStatus()V regs=4
+  0: iget-object v0 v3 Lcom/android/settings/OtgSettings;->mOtgCheckbox:Landroidx/preference/CheckBoxPreference;
+  2: if-eqz v0 offset=55
+  4: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  7: move-result-object v0
+  8: invoke-virtual v0 Lmiui/util/IOtgSwitch;->getOtgStatus()I
+  11: move-result v0
+  12: if-nez v0 offset=4
+  14: const/4 v0 #1
+  15: goto offset=2
+  16: const/4 v0 #0
+  17: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  20: move-result v1
+  21: if-eqz v1 offset=21
+  23: invoke-static Lcom/android/settings/utils/OtgUtils;->isChecked()Z
+  26: move-result v0
+  27: invoke-static Lcom/android/settings/utils/OtgUtils;->isEnable()Z
+  30: move-result v1
+  31: iget-object v2 v3 Lcom/android/settings/OtgSettings;->mOtgCheckbox:Landroidx/preference/CheckBoxPreference;
+  33: invoke-virtual v2 v1 Landroidx/preference/Preference;->setEnabled(Z)V
+  36: invoke-direct v3 v1 Lcom/android/settings/OtgSettings;->getEnableState(Z)I
+  39: move-result v1
+  40: iput v1 v3 Lcom/android/settings/OtgSettings;->lastEnableState:I
+  42: iget-object v1 v3 Lcom/android/settings/OtgSettings;->mOtgCheckbox:Landroidx/preference/CheckBoxPreference;
+  44: invoke-virtual v1 v0 Landroidx/preference/TwoStatePreference;->setChecked(Z)V
+  47: iget-object v1 v3 Lcom/android/settings/OtgSettings;->mOtgCheckbox:Landroidx/preference/CheckBoxPreference;
+  49: invoke-virtual v1 v3 Landroidx/preference/Preference;->setOnPreferenceChangeListener(Landroidx/preference/Preference$OnPreferenceChangeListener;)V
+  52: if-eqz v0 offset=5
+  54: invoke-direct v3 Lcom/android/settings/OtgSettings;->sendDelayUpdateMsg()V
+  57: return-void
+classes2.dex|Lcom/android/settings/OtgSettings;->onPreferenceChange(Landroidx/preference/Preference;Ljava/lang/Object;)Z regs=4
+  0: const-string/jumbo v0 "otg_button"
+  3: invoke-virtual v2 Landroidx/preference/Preference;->getKey()Ljava/lang/String;
+  6: move-result-object v2
+  7: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  10: move-result v2
+  11: if-eqz v2 offset=30
+  13: check-cast v3 Ljava/lang/Boolean;
+  15: invoke-virtual v3 Ljava/lang/Boolean;->booleanValue()Z
+  18: move-result v2
+  19: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  22: move-result v3
+  23: if-eqz v3 offset=11
+  25: invoke-static v2 Lcom/android/settings/utils/OtgUtils;->setCheck(Z)V
+  28: if-eqz v2 offset=13
+  30: invoke-direct v1 Lcom/android/settings/OtgSettings;->sendDelayUpdateMsg()V
+  33: goto offset=8
+  34: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  37: move-result-object v1
+  38: invoke-virtual v1 v2 Lmiui/util/IOtgSwitch;->setOtgEnabled(Z)I
+  41: const/4 v1 #1
+  42: return v1
+classes2.dex|Lcom/android/settings/OtgSettings;->onResume()V regs=1
+  0: invoke-super v0 Lcom/android/settings/SettingsPreferenceFragment;->onResume()V
+  3: invoke-direct v0 Lcom/android/settings/OtgSettings;->updateOtgStatus()V
+  6: return-void
+classes3.dex|Lcom/android/settings/personal/OtgSettingsController;->getAvailabilityStatus()I regs=2
+  0: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  3: move-result v1
+  4: const/4 v0 #0
+  5: if-eqz v1 offset=3
+  7: return v0
+  8: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  11: move-result-object v1
+  12: invoke-virtual v1 Lmiui/util/IOtgSwitch;->isOtgSupported()Z
+  15: move-result v1
+  16: if-eqz v1 offset=3
+  18: return v0
+  19: const/4 v1 #2
+  20: return v1
+classes3.dex|Lcom/android/settings/personal/OtgSettingsController;->updateState(Landroidx/preference/Preference;)V regs=6
+  0: check-cast v5 Lcom/android/settingslib/miuisettings/preference/ValuePreference;
+  2: if-eqz v5 offset=64
+  4: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  7: move-result v0
+  8: const/4 v1 #1
+  9: if-eqz v0 offset=34
+  11: invoke-static Lcom/android/settings/utils/OtgUtils;->isChecked()Z
+  14: move-result v0
+  15: if-eqz v0 offset=5
+  17: sget v0 Lcom/android/settings/R$string;->otg_opened:I
+  19: goto offset=3
+  20: sget v0 Lcom/android/settings/R$string;->otg_closed:I
+  22: sget v2 Lcom/android/settings/R$string;->otg_opened:I
+  24: if-ne v0 v2 offset=36
+  26: iget-object v2 v4 Lcom/android/settings/personal/OtgSettingsController;->handler:Landroid/os/Handler;
+  28: if-eqz v2 offset=32
+  30: const/4 v3 #0
+  31: invoke-virtual v2 v3 Landroid/os/Handler;->removeCallbacksAndMessages(Ljava/lang/Object;)V
+  34: iget-object v4 v4 Lcom/android/settings/personal/OtgSettingsController;->handler:Landroid/os/Handler;
+  36: const-wide/32 v2 #300000
+  39: invoke-virtual v4 v1 v2 v3 Landroid/os/Handler;->sendEmptyMessageDelayed(IJ)Z
+  42: goto offset=18
+  43: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  46: move-result-object v4
+  47: invoke-virtual v4 Lmiui/util/IOtgSwitch;->getOtgStatus()I
+  50: move-result v4
+  51: if-nez v4 offset=6
+  53: sget v4 Lcom/android/settings/R$string;->otg_opened:I
+  55: move v0 v4
+  56: goto offset=4
+  57: sget v4 Lcom/android/settings/R$string;->otg_closed:I
+  59: goto offset=-4
+  60: invoke-virtual v5 v0 Lcom/android/settingslib/miuisettings/preference/ValuePreference;->setValue(I)V
+  63: invoke-virtual v5 v1 Lcom/android/settingslib/miuisettings/preference/ValuePreference;->setShowRightArrow(Z)V
+  66: return-void
+classes4.dex|Lcom/android/settings/search/tree/WirelessSettingsTree;->getStatus()I regs=7
+  0: const-string v0 "category_origin"
+  2: invoke-virtual v6 v0 Lcom/android/settingslib/search/SettingsTree;->getColumnValue(Ljava/lang/String;)Ljava/lang/String;
+  5: move-result-object v0
+  6: const-string v1 "nfc_category_title"
+  8: invoke-virtual v1 v0 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  11: move-result v2
+  12: const/4 v3 #0
+  13: if-eqz v2 offset=17
+  15: iget-object v2 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  17: invoke-static v2 Landroid/nfc/NfcAdapter;->getDefaultAdapter(Landroid/content/Context;)Landroid/nfc/NfcAdapter;
+  20: move-result-object v2
+  21: if-eqz v2 offset=8
+  23: invoke-static Lcom/android/settings/utils/SettingsFeatures;->isNeedShowMiuiNFC()Z
+  26: move-result v2
+  27: if-eqz v2 offset=3
+  29: return v3
+  30: const-string v2 "resource"
+  32: invoke-virtual v6 v2 Lcom/android/settingslib/search/SettingsTree;->getColumnValue(Ljava/lang/String;)Ljava/lang/String;
+  35: move-result-object v2
+  36: const-string v4 "otg_button"
+  38: invoke-virtual v4 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  41: move-result v4
+  42: if-eqz v4 offset=21
+  44: invoke-static Lcom/android/settings/utils/OtgUtils;->isSupport()Z
+  47: move-result v4
+  48: if-eqz v4 offset=4
+  50: const/4 v6 #3
+  51: return v6
+  52: invoke-static Lmiui/util/IOtgSwitch;->getInstance()Lmiui/util/IOtgSwitch;
+  55: move-result-object v4
+  56: invoke-virtual v4 Lmiui/util/IOtgSwitch;->isOtgSupported()Z
+  59: move-result v4
+  60: if-nez v4 offset=3
+  62: return v3
+  63: const-string v4 "usb_tethering_button_text"
+  65: invoke-virtual v4 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  68: move-result v4
+  69: const-string v5 "tethering"
+  71: if-eqz v4 offset=18
+  73: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  75: invoke-virtual v0 v5 Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  78: move-result-object v0
+  79: check-cast v0 Landroid/net/TetheringManager;
+  81: invoke-virtual v0 Landroid/net/TetheringManager;->getTetherableUsbRegexs()[Ljava/lang/String;
+  84: move-result-object v0
+  85: array-length v0 v0
+  86: if-nez v0 offset=540
+  88: return v3
+  89: const-string v4 "bluetooth_tether_checkbox_text"
+  91: invoke-virtual v4 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  94: move-result v4
+  95: if-eqz v4 offset=18
+  97: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  99: invoke-virtual v0 v5 Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  102: move-result-object v0
+  103: check-cast v0 Landroid/net/TetheringManager;
+  105: invoke-virtual v0 Landroid/net/TetheringManager;->getTetherableBluetoothRegexs()[Ljava/lang/String;
+  108: move-result-object v0
+  109: array-length v0 v0
+  110: if-nez v0 offset=516
+  112: return v3
+  113: const-string v4 "nfc_quick_toggle_title"
+  115: invoke-virtual v4 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  118: move-result v4
+  119: if-eqz v4 offset=24
+  121: iget-object v4 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  123: invoke-static v4 Landroid/nfc/NfcAdapter;->getDefaultAdapter(Landroid/content/Context;)Landroid/nfc/NfcAdapter;
+  126: move-result-object v4
+  127: if-nez v4 offset=3
+  129: return v3
+  130: invoke-static v0 v1 Landroid/text/TextUtils;->equals(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Z
+  133: move-result v0
+  134: if-nez v0 offset=492
+  136: invoke-static Lcom/android/settings/utils/SettingsFeatures;->isNeedShowMiuiNFC()Z
+  139: move-result v0
+  140: if-nez v0 offset=486
+  142: return v3
+  143: const-string v0 "android_beam_settings_title"
+  145: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  148: move-result v0
+  149: if-eqz v0 offset=31
+  151: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  153: invoke-static v0 Landroid/nfc/NfcAdapter;->getDefaultAdapter(Landroid/content/Context;)Landroid/nfc/NfcAdapter;
+  156: move-result-object v0
+  157: if-eqz v0 offset=22
+  159: iget-object v1 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  161: invoke-virtual v1 Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+  164: move-result-object v1
+  165: const-string v4 "android.sofware.nfc.beam"
+  167: invoke-virtual v1 v4 Landroid/content/pm/PackageManager;->hasSystemFeature(Ljava/lang/String;)Z
+  170: move-result v1
+  171: if-eqz v1 offset=8
+  173: invoke-virtual v0 Landroid/nfc/NfcAdapter;->isEnabled()Z
+  176: move-result v0
+  177: if-nez v0 offset=449
+  179: return v3
+  180: const-string v0 "nfc_repair_title"
+  182: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  185: move-result v0
+  186: if-eqz v0 offset=11
+  188: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  190: invoke-static v0 Lcom/android/settings/utils/SettingsFeatures;->hasNfcRepairFeature(Landroid/content/Context;)Z
+  193: move-result v0
+  194: if-nez v0 offset=432
+  196: return v3
+  197: const-string v0 "nfc_dnd_mode_title"
+  199: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  202: move-result v0
+  203: if-eqz v0 offset=11
+  205: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  207: invoke-static v0 Lcom/android/settings/utils/SettingsFeatures;->hasNfcDispatchOptimFeature(Landroid/content/Context;)Z
+  210: move-result v0
+  211: if-nez v0 offset=415
+  213: return v3
+  214: const-string v0 "nfc_payment_settings_title"
+  216: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  219: move-result v0
+  220: if-eqz v0 offset=51
+  222: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  224: invoke-static v0 Landroid/nfc/NfcAdapter;->getDefaultAdapter(Landroid/content/Context;)Landroid/nfc/NfcAdapter;
+  227: move-result-object v0
+  228: if-eqz v0 offset=42
+  230: invoke-static Lcom/android/settings/utils/MiuiCustomizeUtil;->isRemoveNfcPayment()Z
+  233: move-result v1
+  234: if-nez v1 offset=36
+  236: invoke-static v0 Landroid/nfc/cardemulation/CardEmulation;->getInstance(Landroid/nfc/NfcAdapter;)Landroid/nfc/cardemulation/CardEmulation;
+  239: move-result-object v0
+  240: const-string v1 "payment"
+  242: invoke-static Landroid/os/UserHandle;->myUserId()I
+  245: move-result v4
+  246: invoke-virtual v0 v1 v4 Landroid/nfc/cardemulation/CardEmulation;->getServices(Ljava/lang/String;I)Ljava/util/List;
+  249: move-result-object v0
+  250: invoke-static v0 Lcom/android/settingslib/search/SearchUtils;->isEmpty(Ljava/util/List;)Z
+  253: move-result v0
+  254: if-nez v0 offset=16
+  256: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  258: invoke-virtual v0 Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+  261: move-result-object v0
+  262: const-string v1 "android.hardware.nfc"
+  264: invoke-virtual v0 v1 Landroid/content/pm/PackageManager;->hasSystemFeature(Ljava/lang/String;)Z
+  267: move-result v0
+  268: if-nez v0 offset=358
+  270: return v3
+  271: const-string/jumbo v0 "wifi_tether_settings_title"
+  274: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  277: move-result v0
+  278: if-eqz v0 offset=9
+  280: invoke-direct v6 Lcom/android/settings/search/tree/WirelessSettingsTree;->isWifiTetherInvisibleOnSecondaryPage()Z
+  283: move-result v0
+  284: if-eqz v0 offset=3
+  286: return v3
+  287: const-string/jumbo v0 "vpn_settings_title"
+  290: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  293: move-result v0
+  294: if-eqz v0 offset=9
+  296: invoke-direct v6 Lcom/android/settings/search/tree/WirelessSettingsTree;->isVpnInvisibleOnSecondaryPage()Z
+  299: move-result v0
+  300: if-eqz v0 offset=3
+  302: return v3
+  303: const-string v0 "screen_projection_example_game_title"
+  305: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  308: move-result v0
+  309: if-eqz v0 offset=9
+  311: invoke-static Landroid/os/UserHandle;->myUserId()I
+  314: move-result v0
+  315: if-eqz v0 offset=3
+  317: return v3
+  318: const-string/jumbo v0 "xiaomi_transfer"
+  321: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  324: move-result v0
+  325: if-eqz v0 offset=3
+  327: return v3
+  328: const-string v0 "screen_projection"
+  330: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  333: move-result v0
+  334: if-eqz v0 offset=17
+  336: invoke-static Lcom/android/settings/connection/ScreenProjectionController;->isNeedRemoveScreenProjection()Z
+  339: move-result v0
+  340: if-nez v0 offset=10
+  342: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  344: invoke-static v0 Lcom/android/settings/connection/ScreenProjectionController;->hasDecoupleMiLink(Landroid/content/Context;)Z
+  347: move-result v0
+  348: if-eqz v0 offset=3
+  350: return v3
+  351: const-string v0 "connect_to_windows"
+  353: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  356: move-result v0
+  357: if-eqz v0 offset=11
+  359: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  361: invoke-static v0 Lcom/android/settings/MiuiUtils;->isSupportWindowsCooperate(Landroid/content/Context;)Z
+  364: move-result v0
+  365: if-nez v0 offset=3
+  367: return v3
+  368: const-string/jumbo v0 "wfd_settings_title"
+  371: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  374: move-result v0
+  375: if-eqz v0 offset=17
+  377: sget-boolean v0 Lmiui/os/Build;->IS_INTERNATIONAL_BUILD:Z
+  379: if-nez v0 offset=13
+  381: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  383: const-string v1 "com.milink.service"
+  385: invoke-static v0 v1 Lcom/android/settings/wireless/MiuiWifiDisplayController;->isAppInstalled(Landroid/content/Context;Ljava/lang/String;)Z
+  388: move-result v0
+  389: if-eqz v0 offset=3
+  391: return v3
+  392: const-string v0 "tether_use_wifi6_title"
+  394: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  397: move-result v0
+  398: if-eqz v0 offset=17
+  400: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  402: invoke-virtual v0 Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+  405: move-result-object v0
+  406: sget v1 Lcom/android/settings/R$bool;->config_show_softap_wifi6:I
+  408: invoke-virtual v0 v1 Landroid/content/res/Resources;->getBoolean(I)Z
+  411: move-result v0
+  412: if-nez v0 offset=3
+  414: return v3
+  415: const-string v0 "launch_smarthome"
+  417: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  420: move-result v0
+  421: if-eqz v0 offset=11
+  423: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  425: invoke-static v0 Lcom/android/settings/MiuiUtils;->isUWBSupport(Landroid/content/Context;)Z
+  428: move-result v0
+  429: if-nez v0 offset=3
+  431: return v3
+  432: const-string v0 "reset_network_title"
+  434: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  437: move-result v0
+  438: if-eqz v0 offset=11
+  440: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  442: invoke-static v0 Lcom/android/settingslib/Utils;->isWifiOnly(Landroid/content/Context;)Z
+  445: move-result v0
+  446: if-eqz v0 offset=3
+  448: return v3
+  449: const-string v0 "reset_network_title_noSim"
+  451: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  454: move-result v0
+  455: if-eqz v0 offset=11
+  457: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  459: invoke-static v0 Lcom/android/settingslib/Utils;->isWifiOnly(Landroid/content/Context;)Z
+  462: move-result v0
+  463: if-nez v0 offset=3
+  465: return v3
+  466: const-string v0 "nfc_notification_mode_title"
+  468: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  471: move-result v0
+  472: if-eqz v0 offset=11
+  474: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  476: invoke-static v0 Lcom/android/settings/utils/SettingsFeatures;->supportNfcNotificationFeature(Landroid/content/Context;)Z
+  479: move-result v0
+  480: if-nez v0 offset=3
+  482: return v3
+  483: const-string v0 "nfc_ac_title"
+  485: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  488: move-result v0
+  489: if-eqz v0 offset=11
+  491: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  493: invoke-static v0 Lcom/android/settings/wireless/MiuiNfcAccessCardController;->isSupported(Landroid/content/Context;)Z
+  496: move-result v0
+  497: if-nez v0 offset=3
+  499: return v3
+  500: const-string v0 "photography_handle_title"
+  502: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  505: move-result v0
+  506: if-eqz v0 offset=15
+  508: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  510: invoke-static v0 Lcom/android/settings/cameragrip/CameraGripController;->isShowCameraGrip(Landroid/content/Context;)Ljava/lang/Boolean;
+  513: move-result-object v0
+  514: invoke-virtual v0 Ljava/lang/Boolean;->booleanValue()Z
+  517: move-result v0
+  518: if-nez v0 offset=3
+  520: return v3
+  521: const-string v0 "select_private_dns_configuration_title"
+  523: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  526: move-result v0
+  527: if-eqz v0 offset=16
+  529: new-instance v0 Lcom/android/settings/network/PrivateDnsPreferenceController;
+  531: iget-object v1 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  533: invoke-direct v0 v1 Lcom/android/settings/network/PrivateDnsPreferenceController;-><init>(Landroid/content/Context;)V
+  536: invoke-virtual v0 Lcom/android/settings/network/PrivateDnsPreferenceController;->getAvailabilityStatus()I
+  539: move-result v0
+  540: if-eqz v0 offset=86
+  542: return v3
+  543: const-string/jumbo v0 "wireless_secondary_display"
+  546: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  549: move-result v0
+  550: if-eqz v0 offset=11
+  552: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  554: invoke-static v0 Lcom/android/settings/connection/WirelessDisplayController;->isPluginInstalled(Landroid/content/Context;)Z
+  557: move-result v0
+  558: if-nez v0 offset=3
+  560: return v3
+  561: const-string v0 "private_dns_title"
+  563: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  566: move-result v0
+  567: if-nez v0 offset=10
+  569: const-string v0 "private_dns_host_name"
+  571: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  574: move-result v0
+  575: if-eqz v0 offset=11
+  577: iget-object v0 v6 Lcom/android/settings/search/tree/WirelessSettingsTree;->mUserManager:Landroid/os/UserManager;
+  579: invoke-virtual v0 Landroid/os/UserManager;->isAdminUser()Z
+  582: move-result v0
+  583: if-nez v0 offset=3
+  585: return v3
+  586: const-string v0 "compute_power_sharing"
+  588: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  591: move-result v0
+  592: if-eqz v0 offset=9
+  594: invoke-direct v6 Lcom/android/settings/search/tree/WirelessSettingsTree;->hideDistComputeEntrance()Z
+  597: move-result v0
+  598: if-eqz v0 offset=3
+  600: return v3
+  601: const-string v0 "com.google.android.gms/com.google.android.gms.multidevice.ui.link.LinkDevicesSettingsActivity"
+  603: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  606: move-result v0
+  607: if-eqz v0 offset=19
+  609: invoke-static Ljava/util/Locale;->getDefault()Ljava/util/Locale;
+  612: move-result-object v0
+  613: invoke-virtual v0 Ljava/util/Locale;->getLanguage()Ljava/lang/String;
+  616: move-result-object v0
+  617: const-string v1 "en"
+  619: invoke-virtual v1 v0 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  622: move-result v0
+  623: if-nez v0 offset=3
+  625: return v3
+  626: const-string v0 "ucar_screen_projection_title"
+  628: invoke-virtual v0 v2 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  631: move-result v0
+  632: if-eqz v0 offset=11
+  634: iget-object v0 v6 Lcom/android/settingslib/search/SettingsTree;->mContext:Landroid/content/Context;
+  636: invoke-static v0 Lcom/android/settings/MiuiUtils;->isSupportUcarSettings(Landroid/content/Context;)Z
+  639: move-result v0
+  640: if-nez v0 offset=3
+  642: return v3
+  643: invoke-super v6 Lcom/android/settingslib/search/SettingsTree;->getStatus()I
+  646: move-result v6
+  647: return v6
+classes4.dex|Lcom/android/settings/utils/OtgUtils;-><init>()V regs=1
+  0: invoke-direct v0 Ljava/lang/Object;-><init>()V
+  3: return-void
+classes4.dex|Lcom/android/settings/utils/OtgUtils;->isChecked()Z regs=1
+  0: const-string v0 "cc_toggle"
+  2: invoke-static v0 Lcom/android/settings/utils/OtgUtils;->isMiChargeValueOpen(Ljava/lang/String;)Z
+  5: move-result v0
+  6: return v0
+classes4.dex|Lcom/android/settings/utils/OtgUtils;->isEnable()Z regs=1
+  0: const-string v0 "cid_status"
+  2: invoke-static v0 Lcom/android/settings/utils/OtgUtils;->isMiChargeValueOpen(Ljava/lang/String;)Z
+  5: move-result v0
+  6: xor-int/lit8 v0 v0 #1
+  8: return v0
+classes4.dex|Lcom/android/settings/utils/OtgUtils;->isMiChargeValueOpen(Ljava/lang/String;)Z regs=5
+  0: const-string v0 "OtgUtils"
+  2: invoke-static Lmiui/util/IMiCharge;->getInstance()Lmiui/util/IMiCharge;
+  5: move-result-object v1
+  6: invoke-virtual v1 v4 Lmiui/util/IMiCharge;->getMiChargePath(Ljava/lang/String;)Ljava/lang/String;
+  9: move-result-object v1
+  10: new-instance v2 Ljava/lang/StringBuilder;
+  12: invoke-direct v2 Ljava/lang/StringBuilder;-><init>()V
+  15: invoke-virtual v2 v4 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  18: const-string v3 " get value:"
+  20: invoke-virtual v2 v3 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  23: invoke-virtual v2 v1 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  26: invoke-virtual v2 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  29: move-result-object v2
+  30: invoke-static v0 v2 Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+  33: const-string v2 "1"
+  35: invoke-virtual v2 v1 Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+  38: move-result v4
+  39: return v4
+  40: move-exception v1
+  41: new-instance v2 Ljava/lang/StringBuilder;
+  43: invoke-direct v2 Ljava/lang/StringBuilder;-><init>()V
+  46: invoke-virtual v2 v4 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  49: const-string v4 " get error"
+  51: invoke-virtual v2 v4 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  54: invoke-virtual v2 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  57: move-result-object v4
+  58: invoke-static v0 v4 v1 Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+  61: const/4 v4 #0
+  62: return v4
+classes4.dex|Lcom/android/settings/utils/OtgUtils;->isSupport()Z regs=1
+  0: const-string v0 "otg_ui_support"
+  2: invoke-static v0 Lcom/android/settings/utils/OtgUtils;->isMiChargeValueOpen(Ljava/lang/String;)Z
+  5: move-result v0
+  6: return v0
+classes4.dex|Lcom/android/settings/utils/OtgUtils;->setCheck(Z)V regs=2
+  0: if-eqz v1 offset=5
+  2: const-string v1 "1"
+  4: goto offset=3
+  5: const-string v1 "0"
+  7: const-string v0 "cc_toggle"
+  9: invoke-static v0 v1 Lcom/android/settings/utils/OtgUtils;->setMiChargeValue(Ljava/lang/String;Ljava/lang/String;)V
+  12: return-void
+classes4.dex|Lcom/android/settings/utils/OtgUtils;->setMiChargeValue(Ljava/lang/String;Ljava/lang/String;)V regs=5
+  0: const-string v0 "OtgUtils"
+  2: invoke-static Lmiui/util/IMiCharge;->getInstance()Lmiui/util/IMiCharge;
+  5: move-result-object v1
+  6: invoke-virtual v1 v3 v4 Lmiui/util/IMiCharge;->setMiChargePath(Ljava/lang/String;Ljava/lang/String;)Z
+  9: new-instance v1 Ljava/lang/StringBuilder;
+  11: invoke-direct v1 Ljava/lang/StringBuilder;-><init>()V
+  14: invoke-virtual v1 v3 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  17: const-string v2 " set value:"
+  19: invoke-virtual v1 v2 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  22: invoke-virtual v1 v4 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  25: invoke-virtual v1 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  28: move-result-object v4
+  29: invoke-static v0 v4 Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+  32: return-void
+  33: move-exception v4
+  34: new-instance v1 Ljava/lang/StringBuilder;
+  36: invoke-direct v1 Ljava/lang/StringBuilder;-><init>()V
+  39: invoke-virtual v1 v3 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  42: const-string v3 " get error"
+  44: invoke-virtual v1 v3 Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  47: invoke-virtual v1 Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  50: move-result-object v3
+  51: invoke-static v0 v3 v4 Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+  54: return-void

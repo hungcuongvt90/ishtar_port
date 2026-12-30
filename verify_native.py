@@ -8,7 +8,9 @@ from verify_cloud import probe_paths as previous_paths
 
 def probe_paths(work):
     return previous_paths(work) | {
+        'probe/android_app_TetheringCheck.log',
         'probe/android_app_HapticsCheck.log',
+        'probe/android_os_ChargerBridgeCheck.log',
         'probe/com_android_server_NativeHardwareCheck.log',
         'probe/com_android_server_display_color_PanelRoutingCheck.log',
     }
@@ -20,6 +22,6 @@ def check_probe(work):
             'Build differs from the complete successful phone probe')
     require(json.loads((work / 'build/source-sha256.json').read_text()) == source_pins(),
             'Source differs from the tested source')
-    for name in ('android_app_HapticsCheck', 'com_android_server_NativeHardwareCheck',
+    for name in ('android_app_TetheringCheck', 'android_os_ChargerBridgeCheck', 'android_app_HapticsCheck', 'com_android_server_NativeHardwareCheck',
                  'com_android_server_display_color_PanelRoutingCheck'):
         require('PASS ' in (work / 'probe' / (name + '.log')).read_text(), 'Native hardware/controller probe ' + name)

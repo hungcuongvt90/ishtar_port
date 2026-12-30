@@ -28,7 +28,7 @@ class CNV19Tests(TestCase):
         current=current.replace('(region.equals("gl") || region.equals("cn-v19"))','region.equals("gl")')
         current=current.replace('else if (!region.equals("cn-v19")) {','else {')
         self.assertEqual(current,(java_sources.REFERENCES/'IshtarHooks.java.reference').read_text())
-        self.assertEqual(len(java_sources.UNITS),26)
+        self.assertEqual(len(java_sources.UNITS),28)
 
     def test_remote_libraries_use_existing_cn_path_without_second_app(self):
         class Directory(Node):

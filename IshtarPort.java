@@ -527,6 +527,7 @@ public final class IshtarAppFixes {
             String pkg=context.getPackageName(),name=Application.getProcessName();
             if (Process.myUid()!=context.getApplicationInfo().uid) return;
             beforePhotos(context);
+            if (process(pkg,name,"com.android.settings")) android.os.IshtarCharger.attach(context);
             if ("com.android.settings".equals(pkg) && pkg.equals(name)) IshtarHaptics.attach(context);
             if (cnCloudProcess && process(pkg,name,CLOUD)) {
                 repair(context.getSharedPreferences(ROUTER,0),context.getClassLoader());
@@ -540,6 +541,153 @@ public final class IshtarAppFixes {
             }
         } catch (RuntimeException | LinkageError e) {
             Log.w(TAG,"App initialization fallback ("+e.getClass().getSimpleName()+")");
+        }
+    }
+}
+""");
+        // ===== IshtarCharger.java =====
+        units.put("IshtarCharger.java", """
+package android.os;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.res.Resources;
+import android.util.Log;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Map;
+
+/** Stock OTG controls and read-only ishtar specifications; no charging-rate writes. */
+public final class IshtarCharger {
+    static final String HAL="vendor.xiaomi.hardware.micharge@1.0::IMiCharge";
+    static final String API="vendor.oplus.hardware.charger.ICharger";
+    static final String SERVICE=API+"/default";
+    interface Backend {String read(String key)throws Exception;int write(String key,String value)throws Exception;}
+    static Backend backend=new NativeBackend();
+    static volatile boolean settingsProcess;
+    static volatile int wiredResource;
+    private IshtarCharger(){}
+    static int bit(String value){return "0".equals(value)?0:"1".equals(value)?1:-1;}
+    static boolean supported()throws Exception {return "1".equals(backend.read("otg_ui_support"));}
+    static int otgSwitch(){
+        try{return supported()?bit(backend.read("cc_toggle")):-1;}
+        catch(Exception|LinkageError unavailable){return -1;}
+    }
+    public static int online(){
+        try{return supported()?bit(backend.read("cid_status")):-1;}
+        catch(Exception|LinkageError unavailable){return -1;}
+    }
+    static synchronized boolean setSwitch(String value){
+        if(bit(value)<0)return false;
+        try{
+            if(!supported())return false;
+            String before=backend.read("cc_toggle");
+            if(bit(before)<0)return false;
+            if(value.equals(before))return true;
+            // Stock Settings disables this switch while cid_status is 1.
+            // Never renegotiate a connected USB/Android Auto session.
+            if(!"0".equals(backend.read("cid_status")))return false;
+            return backend.write("cc_toggle",value)==0&&value.equals(backend.read("cc_toggle"));
+        }catch(Exception|LinkageError unavailable){return false;}
+    }
+    /** OPPO flag 2 is the phone's rated wired watts, not live negotiated power. */
+    public static String getConfig(int flag,String data,int caller){
+        if(flag!=2||caller!=0||!"".equals(data))return null;
+        try{
+            String device=(String)Class.forName("android.os.SystemProperties")
+                .getMethod("get",String.class,String.class).invoke(null,"ro.product.odm.device","");
+            // Xiaomi 13 Ultra specification: 90 W wired. This is metadata only.
+            return "ishtar".equals(device)?"90":null;
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError unavailable){return null;}
+    }
+    /** The donor's specification string says SuperVOOC; ishtar uses Xiaomi charging. */
+    public static String label(Resources resources,int id,String original){
+        if(!settingsProcess||id==0||id!=wiredResource||resources==null||original==null)return original;
+        try{
+            return "com.android.settings".equals(resources.getResourcePackageName(id))
+                &&"device_wired_charging".equals(resources.getResourceEntryName(id))?"90 W":original;
+        }catch(Resources.NotFoundException unavailable){return original;}
+    }
+    /** A local, unexported facade for the three methods used by signed Settings. */
+    static final class Facade extends Binder implements InvocationHandler {
+        Facade(ClassLoader loader)throws ReflectiveOperationException {
+            Class<?> api=Class.forName(API,false,loader);
+            if(!api.isInterface()||!IInterface.class.isAssignableFrom(api))throw new IllegalStateException("Charger interface");
+            Object local=Proxy.newProxyInstance(loader,new Class<?>[]{api},this);
+            ((Binder)this).attachInterface((IInterface)local,API);
+        }
+        public Object invoke(Object proxy,Method method,Object[] args){
+            String name=method.getName();
+            int count=args==null?0:args.length;
+            if(method.getDeclaringClass()==Object.class){
+                if(name.equals("equals"))return proxy==args[0];
+                if(name.equals("hashCode"))return System.identityHashCode(proxy);
+                if(name.equals("toString"))return "Ishtar Settings OTG";
+            }
+            if(name.equals("asBinder")&&count==0)return this;
+            if(name.equals("getPsyOtgSwitch")&&count==0&&method.getReturnType()==int.class)return otgSwitch();
+            if(name.equals("getPsyOtgOnline")&&count==0&&method.getReturnType()==int.class)return online();
+            if(name.equals("setPsyOtgSwitch")&&count==1&&method.getParameterTypes()[0]==String.class
+                    &&method.getReturnType()==int.class){
+                return setSwitch((String)args[0])?0:-1;
+            }
+            throw new UnsupportedOperationException("Unmapped charger method: "+name);
+        }
+    }
+    /** Install only in the system-UID Settings package, including its boot process. */
+    public static synchronized void attach(Context context){
+        if(context==null||Process.myUid()!=Process.SYSTEM_UID||context.getApplicationInfo().uid!=Process.SYSTEM_UID
+                ||!"com.android.settings".equals(context.getPackageName()))return;
+        String process=Application.getProcessName();
+        if(process==null||!(process.equals("com.android.settings")||process.startsWith("com.android.settings:")))return;
+        try{
+            if(getConfig(2,"",0)==null)return;
+            wiredResource=context.getResources().getIdentifier("device_wired_charging","string","com.android.settings");
+            settingsProcess=true;
+            Class<?> manager=Class.forName("android.os.ServiceManager");
+            if((Boolean)manager.getMethod("isDeclared",String.class).invoke(null,SERVICE)||!supported())return;
+            Field field=manager.getDeclaredField("sCache");field.setAccessible(true);
+            @SuppressWarnings("unchecked") Map<String,IBinder> cache=(Map<String,IBinder>)field.get(null);
+            synchronized(cache){
+                if(cache.containsKey(SERVICE))return;
+                // No service registration, global declaration, APK or signature edit.
+                cache.put(SERVICE,new Facade(context.getClassLoader()));
+            }
+            Log.i("IshtarCharger","Settings OTG uses the stock Xiaomi switch");
+        }catch(Exception|LinkageError unavailable){
+            Log.w("IshtarCharger","OTG unavailable ("+unavailable.getClass().getSimpleName()+")");
+        }
+    }
+    static final class NativeBackend implements Backend {
+        private Object transact(String key,String value)throws Exception {
+            boolean write=value!=null;
+            if(write?(!"cc_toggle".equals(key)||bit(value)<0)
+                    :!("otg_ui_support".equals(key)||"cc_toggle".equals(key)||"cid_status".equals(key)))
+                throw new IllegalArgumentException("Unmapped OTG request");
+            Object binder=Class.forName("android.os.HwBinder").getMethod("getService",String.class,String.class,boolean.class)
+                .invoke(null,HAL,"default",false);
+            if(binder==null)return write?Integer.valueOf(-1):null;
+            Class<?> parcel=Class.forName("android.os.HwParcel");
+            Object request=parcel.getConstructor().newInstance(),reply=parcel.getConstructor().newInstance();
+            try{
+                parcel.getMethod("writeInterfaceToken",String.class).invoke(request,HAL);
+                Method put=parcel.getMethod("writeString",String.class);put.invoke(request,key);
+                if(write)put.invoke(request,value);
+                Class.forName("android.os.IHwBinder").getMethod("transact",int.class,parcel,parcel,int.class)
+                    .invoke(binder,write?46:47,request,reply,0);
+                parcel.getMethod("verifySuccess").invoke(reply);
+                return parcel.getMethod(write?"readInt32":"readString").invoke(reply);
+            }finally{
+                try{parcel.getMethod("releaseTemporaryStorage").invoke(request);}
+                finally{try{parcel.getMethod("release").invoke(request);}finally{parcel.getMethod("release").invoke(reply);}}
+            }
+        }
+        public String read(String key)throws Exception{return (String)transact(key,null);}
+        public int write(String key,String value)throws Exception{
+            if(value==null)throw new IllegalArgumentException("Null OTG value");
+            return (Integer)transact(key,value);
         }
     }
 }
@@ -764,6 +912,261 @@ public final class IshtarTouch {
                 finally {parcel.getMethod("release").invoke(reply);}
             }
         }
+    }
+}
+""");
+        // ===== IshtarTethering.java =====
+        units.put("IshtarTethering.java", """
+package android.app;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkRequest;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Process;
+import android.provider.Settings;
+import android.util.Log;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.net.NetworkInterface;
+import java.util.Collection;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.Executor;
+
+/** Selects active tether links; all packet changes happen in the matching kernel. */
+public final class IshtarTethering {
+    static final String PARAMETER="ishtar_tether_ttl";
+    private static final String TAG="IshtarTethering";
+    private static final String HARDWARE_OFFLOAD="tether_offload_disabled";
+    private static boolean scheduled;
+    private static boolean initialized;
+    private static IshtarTethering instance;
+    private final Context context;
+    private final Handler handler;
+    private final ConnectivityManager connectivity;
+    private final Object manager;
+    private final Set<String> downstream=new TreeSet<>();
+    private final Set<String> upstream=new TreeSet<>();
+    private final Kernel kernel;
+    private Network network;
+    private Object callback;
+
+    interface Kernel {
+        void write(String policy) throws Exception;
+        String read() throws Exception;
+    }
+
+    static final class Netd implements Kernel {
+        static final String DESCRIPTOR="android.net.INetd";
+        static final int GET=17,SET=18;
+        final IBinder service;
+        Netd() throws Exception {
+            this((IBinder)Class.forName("android.os.ServiceManager")
+                .getMethod("getService",String.class).invoke(null,"netd"));
+        }
+        Netd(IBinder binder) throws Exception {
+            service=binder;
+            if (service==null || !DESCRIPTOR.equals(service.getInterfaceDescriptor()))
+                throw new IllegalStateException("Pinned netd Binder contract unavailable");
+        }
+        private String call(int transaction,String value) throws Exception {
+            android.os.Parcel request=android.os.Parcel.obtain(),reply=android.os.Parcel.obtain();
+            try {
+                request.writeInterfaceToken(DESCRIPTOR);
+                request.writeInt(4);request.writeInt(1);request.writeString("all");request.writeString(PARAMETER);
+                if(transaction==SET) request.writeString(value);
+                if(!service.transact(transaction,request,reply,0))
+                    throw new IllegalStateException("Netd transaction unavailable");
+                reply.readException();
+                return transaction==GET ? reply.readString().trim() : null;
+            } finally { reply.recycle();request.recycle(); }
+        }
+        public String read() throws Exception {
+            return call(GET,null);
+        }
+        public void write(String policy) throws Exception {
+            call(SET,policy);
+        }
+    }
+
+    static String policy(Set<Integer> down,Set<Integer> up) {
+        if (down.isEmpty() || up.isEmpty()) return ";";
+        if (down.size()>16 || up.size()>16) throw new IllegalArgumentException("Too many tether links");
+        StringBuilder text=new StringBuilder();
+        for (Set<Integer> side:java.util.Arrays.asList(new TreeSet<>(down),new TreeSet<>(up))) {
+            boolean first=true;
+            for (int index:side) {
+                if (index<=0) throw new IllegalArgumentException("Invalid interface");
+                if (!first) text.append(',');
+                text.append(index);first=false;
+            }
+            text.append(';');
+        }
+        for (int index:down) if (up.contains(index)) throw new IllegalArgumentException("Overlapping tether links");
+        return text.substring(0,text.length()-1);
+    }
+
+    static void apply(Kernel kernel,String policy) throws Exception {
+        try {
+            kernel.write(policy);
+            if (!policy.equals(kernel.read())) throw new IllegalStateException("Kernel tether readback differs");
+        } catch (Exception failure) {
+            try { kernel.write(";"); } catch (Exception clearing) { failure.addSuppressed(clearing); }
+            throw failure;
+        }
+    }
+
+    private static Set<Integer> indices(Set<String> names) throws Exception {
+        Set<Integer> result=new TreeSet<>();
+        for (String name:names) {
+            NetworkInterface link=NetworkInterface.getByName(name);
+            if (link==null || link.getIndex()<=0 || !link.isUp()) return java.util.Collections.emptySet();
+            result.add(link.getIndex());
+        }
+        return result;
+    }
+
+    private IshtarTethering(Context context,Handler handler,Kernel kernel) throws Exception {
+        this.context=context;this.handler=handler;this.kernel=kernel;
+        connectivity=context.getSystemService(ConnectivityManager.class);
+        manager=context.getSystemService("tethering");
+        if (connectivity==null || manager==null) throw new IllegalStateException("Missing tethering service");
+    }
+
+    private void update() {
+        try { apply(kernel,policy(indices(downstream),indices(upstream))); }
+        catch (Exception failure) {
+            try { kernel.write(";"); } catch (Exception clearing) { failure.addSuppressed(clearing); }
+            Log.w(TAG,"Kernel tether policy unavailable",failure);
+        }
+    }
+
+    private void links(LinkProperties properties) throws Exception {
+        upstream.clear();
+        if (properties!=null) {
+            Collection<?> names=(Collection<?>)LinkProperties.class.getMethod("getAllInterfaceNames").invoke(properties);
+            for (Object name:names) upstream.add((String)name);
+        }
+        update();
+    }
+
+    static boolean tetherType(int type) { return type==0 || type==1 || type==4; }
+
+    static Set<String> downstreamNames(Object manager,Collection<?> links) throws Exception {
+        Set<String> names=new TreeSet<>();
+        for (Object link:links) {
+            if (link instanceof String) {
+                String name=(String)link;
+                for (String getter:new String[]{"getTetherableWifiRegexs","getTetherableUsbRegexs"}) {
+                    String[] regexs=(String[])manager.getClass().getMethod(getter).invoke(manager);
+                    for (String regex:regexs) if (name.matches(regex)) names.add(name);
+                }
+            } else {
+                int type=((Integer)link.getClass().getMethod("getType").invoke(link)).intValue();
+                if (tetherType(type)) names.add((String)link.getClass().getMethod("getInterface").invoke(link));
+            }
+        }
+        return names;
+    }
+
+    private void downlinks(Collection<?> links) throws Exception {
+        downstream.clear();
+        downstream.addAll(downstreamNames(manager,links));
+        update();
+    }
+
+    private void register() throws Exception {
+        Class<?> type=Class.forName("android.net.TetheringManager$TetheringEventCallback");
+        callback=Proxy.newProxyInstance(type.getClassLoader(),new Class<?>[]{type},(proxy,method,args)->{
+            if (method.getDeclaringClass()==Object.class) {
+                if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                if (method.getName().equals("equals")) return proxy==args[0];
+                return TAG;
+            }
+            try {
+                if (method.getName().equals("onTetheredInterfacesChanged")) downlinks((Collection<?>)args[0]);
+                else if (method.getName().equals("onUpstreamChanged")) {
+                    network=(Network)args[0];
+                    links(network==null?null:connectivity.getLinkProperties(network));
+                }
+            } catch (Exception failure) {
+                downstream.clear();upstream.clear();update();
+                Log.w(TAG,"Tether callback unavailable",failure);
+            }
+            return null;
+        });
+        Executor executor=command->handler.post(command);
+        manager.getClass().getMethod("registerTetheringEventCallback",Executor.class,type).invoke(manager,executor,callback);
+        connectivity.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities().build(),
+            new ConnectivityManager.NetworkCallback() {
+                public void onLinkPropertiesChanged(Network changed,LinkProperties properties) {
+                    if (!changed.equals(network)) return;
+                    try { links(properties); }
+                    catch (Exception failure) { upstream.clear();update(); }
+                }
+                public void onLost(Network lost) {
+                    if (lost.equals(network)) { network=null;upstream.clear();update(); }
+                }
+            },handler);
+    }
+
+    public static synchronized void attach(Context context) {
+        if (scheduled || context==null || Process.myUid()!=1000 || !"android".equals(context.getPackageName())) return;
+        try {
+            String device=(String)Class.forName("android.os.SystemProperties")
+                .getMethod("get",String.class).invoke(null,"ro.product.odm.device");
+            if (!"ishtar".equals(device)) return;
+        } catch (Exception unavailable) { return; }
+        scheduled=true;
+        Handler main=new Handler(Looper.getMainLooper());
+        Runnable start=()->initialize(context);
+        try {
+            Class<?> properties=Class.forName("android.os.SystemProperties");
+            if ("1".equals(properties.getMethod("get",String.class).invoke(null,"sys.boot_completed"))) {
+                main.post(start);return;
+            }
+            android.content.BroadcastReceiver boot=new android.content.BroadcastReceiver() {
+                public void onReceive(Context ignored,android.content.Intent intent) {
+                    try { context.unregisterReceiver(this); } catch (IllegalArgumentException alreadyRemoved) {}
+                    main.post(start);
+                }
+            };
+            android.content.IntentFilter filter=new android.content.IntentFilter(android.content.Intent.ACTION_LOCKED_BOOT_COMPLETED);
+            filter.addAction(android.content.Intent.ACTION_BOOT_COMPLETED);
+            context.registerReceiver(boot,filter,Context.RECEIVER_NOT_EXPORTED);
+            if ("1".equals(properties.getMethod("get",String.class).invoke(null,"sys.boot_completed"))) {
+                try { context.unregisterReceiver(boot); } catch (IllegalArgumentException alreadyRemoved) {}
+                main.post(start);
+            }
+        } catch (Exception failure) { Log.w(TAG,"Boot observer unavailable",failure); }
+    }
+
+    private static synchronized void initialize(Context context) {
+            if (initialized) return;
+            initialized=true;
+            Netd kernel;
+            try { kernel=new Netd();kernel.read();apply(kernel,";"); }
+            catch (Exception originalKernel) { return; }
+            try {
+                // IPA hardware forwarding never reaches either kernel hook.
+                // Retain Android's BPF acceleration and its accounting/quotas.
+                if (Settings.Global.getInt(context.getContentResolver(),HARDWARE_OFFLOAD,0)!=1
+                    && !Settings.Global.putInt(context.getContentResolver(),HARDWARE_OFFLOAD,1))
+                    throw new IllegalStateException("Cannot select kernel tether forwarding");
+                HandlerThread thread=new HandlerThread(TAG);thread.start();
+                Handler handler=new Handler(thread.getLooper());
+                instance=new IshtarTethering(context,handler,kernel);
+                handler.post(()->{
+                    try { instance.register(); }
+                    catch (Exception failure) { Log.w(TAG,"Tether observer unavailable",failure); }
+                });
+            } catch (Exception failure) { Log.w(TAG,"Kernel tether initialization unavailable",failure); }
     }
 }
 """);
@@ -3558,6 +3961,7 @@ import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
 import com.android.tools.smali.dexlib2.iface.*;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
 import com.android.tools.smali.dexlib2.builder.instruction.*;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
@@ -3581,11 +3985,12 @@ public final class AppHooks {
         DexFile src=DexFileFactory.loadDexFile(new File(input),null);
         String thread="Landroid/app/ActivityThread;",data="Landroid/app/ActivityThread$AppBindData;";
         String pm="Landroid/app/ApplicationPackageManager;",instrumentation="Landroid/app/Instrumentation;";
-        String props="Landroid/os/SystemProperties;";
+        String props="Landroid/os/SystemProperties;",resources="Landroid/content/res/Resources;";
         Set<String> wanted=mode.equals("photos") ? Set.of(
             thread+"->handleBindApplication("+data+")V",
             instrumentation+"->newApplication(Ljava/lang/ClassLoader;"+STRING+CONTEXT+")"+APP,
             pm+"->hasSystemFeature("+STRING+")Z",pm+"->hasSystemFeature("+STRING+"I)Z")
+            : mode.equals("labels") ? Set.of(resources+"->getString(I[Ljava/lang/Object;)"+STRING)
             : Set.of(props+"->get("+STRING+")"+STRING,props+"->get("+STRING+STRING+")"+STRING);
         var originals=IshtarDex.find(src,wanted);
         require(originals.size()==wanted.size(),"Complete local application hook targets");
@@ -3617,6 +4022,14 @@ public final class AppHooks {
                 b.addInstruction(1,new BuilderInstruction11x(MOVE_RESULT,0));
                 b.addInstruction(2,new BuilderInstruction21t(IF_LTZ,0,fallback));
                 b.addInstruction(3,new BuilderInstruction11x(RETURN,0));
+            } else if(owner.equals(resources)) {
+                require(b.getRegisterCount()==6&&code.size()==13&&b.getTryBlocks().isEmpty()
+                    &&ref(code.get(10),STRING+"->format(Ljava/util/Locale;"+STRING+"[Ljava/lang/Object;)"+STRING)
+                    &&code.get(11).getOpcode()==MOVE_RESULT_OBJECT&&((OneRegisterInstruction)code.get(11)).getRegisterA()==1
+                    &&code.get(12).getOpcode()==RETURN_OBJECT&&((OneRegisterInstruction)code.get(12)).getRegisterA()==1,
+                    "Native localized resource formatter shape");
+                b.addInstruction(12,IshtarHooks.call(INVOKE_STATIC,"Landroid/os/IshtarCharger;","label",List.of(resources,"I",STRING),STRING,3,4,1));
+                b.addInstruction(13,new BuilderInstruction11x(MOVE_RESULT_OBJECT,1));
             } else {
                 require(owner.equals(props) && code.size()==3 && b.getTryBlocks().isEmpty()
                     && b.getRegisterCount()==method.getParameters().size()+1
@@ -3639,7 +4052,7 @@ public final class AppHooks {
         System.out.println("Verified "+wanted.size()+" local hooks, inverse comparison and all original ordering: "+mode);
     }
     public static void main(String[] args) throws Exception {
-        if (args.length==3 && (args[0].equals("photos") || args[0].equals("properties"))) {
+        if (args.length==3 && (args[0].equals("photos") || args[0].equals("properties") || args[0].equals("labels"))) {
             local(args[0],args[1],args[2]);return;
         }
         DexFile src=DexFileFactory.loadDexFile(new File(args[0]),null);
@@ -4198,18 +4611,30 @@ public final class ReverseHooks {
         String string="Ljava/lang/String;";
         String get=owner+"->getWirelessTXEnable()"+string,set=owner+"->setWirelessTXEnable("+string+")V";
         String limit=owner+"->setChgConfig(I"+string+"I)I";
+        String config=owner+"->getChgConfig(I"+string+"I)"+string;
         DexFile before=DexFileFactory.loadDexFile(new File(args[0]),null);
-        var old=IshtarDex.find(before,Set.of(get,set,limit));Map<String,Method> edits=new TreeMap<>();
-        if(old.size()!=3)throw new IllegalStateException("Native charge endpoints");
+        var old=IshtarDex.find(before,Set.of(get,set,limit,config));Map<String,Method> edits=new TreeMap<>();
+        if(old.size()!=4)throw new IllegalStateException("Native charge endpoints");
         for(var entry:old.entrySet()){
             Method m=entry.getValue();var body=new MutableMethodImplementation(m.getImplementation());
-            var first=body.getInstructions().get(0);
-            boolean protection=entry.getKey().equals(limit);
-            if(body.getRegisterCount()!=(protection?9:6)||!(first instanceof ReferenceInstruction)
+            boolean protection=entry.getKey().equals(limit),spec=entry.getKey().equals(config);
+            var code=body.getInstructions();var first=code.get(spec?1:0);
+            if(spec&&(!(code.get(0) instanceof ReferenceInstruction)
+                    ||!((ReferenceInstruction)code.get(0)).getReference().toString().equals("-1")
+                    ||!(code.get(0) instanceof OneRegisterInstruction)
+                    ||((OneRegisterInstruction)code.get(0)).getRegisterA()!=0))
+                throw new IllegalStateException("Pinned charging specification fallback");
+            if(body.getRegisterCount()!=(protection||spec?9:6)||!(first instanceof ReferenceInstruction)
+                ||first.getOpcode()!=INVOKE_DIRECT
                 ||!((ReferenceInstruction)first).getReference().toString().equals(owner+"->ensureConnect()Z"))
                 throw new IllegalStateException("Pinned native charge entry shape");
             var fallback=body.newLabelForIndex(0);boolean read=entry.getKey().equals(get);
-            if(protection){
+            if(spec){
+                body.addInstruction(0,IshtarHooks.call(INVOKE_STATIC,"Landroid/os/IshtarCharger;","getConfig",List.of("I",string,"I"),string,6,7,8));
+                body.addInstruction(1,new BuilderInstruction11x(MOVE_RESULT_OBJECT,0));
+                body.addInstruction(2,new BuilderInstruction21t(IF_EQZ,0,fallback));
+                body.addInstruction(3,new BuilderInstruction11x(RETURN_OBJECT,0));
+            }else if(protection){
                 body.addInstruction(0,IshtarHooks.call(INVOKE_STATIC,helper,"setConfig",List.of("I",string,"I"),"I",6,7,8));
                 body.addInstruction(1,new BuilderInstruction11x(MOVE_RESULT,0));
                 body.addInstruction(2,new BuilderInstruction31i(CONST,1,Integer.MIN_VALUE));
@@ -4229,7 +4654,7 @@ public final class ReverseHooks {
         DexFile after=DexFileFactory.loadDexFile(new File(args[1]),null);IshtarDex.compareOrder(before,after);
         PanelHooks.compareClasses(before,new com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile(
             before.getOpcodes(),SensorHooks.encode(after,old)));
-        System.out.println("Verified reverse-charge and protection endpoints; original battery policy and Binder permissions retained");
+        System.out.println("Verified reverse-charge, protection and read-only specifications; original battery policy and Binder permissions retained");
     }
 }
 """);
@@ -4285,6 +4710,7 @@ public final class HapticHooks {
                 need(body.getRegisterCount()==7 && code.size()==42 && body.getTryBlocks().isEmpty()
                     && ref(code.get(40),SETTINGS+"->update()V") && code.get(41).getOpcode()==RETURN_VOID,"Native vibration constructor shape");
                 body.addInstruction(41,IshtarHooks.call(INVOKE_STATIC,FIX,"observeServer",List.of("Ljava/lang/Object;"),"V",2));
+                body.addInstruction(42,IshtarHooks.call(INVOKE_STATIC,"Landroid/app/IshtarTethering;","attach",List.of(CONTEXT),"V",3));
             } else if (key.equals(scale)) {
                 need(body.getRegisterCount()==6 && code.size()==30 && body.getTryBlocks().isEmpty()
                     && ref(code.get(1),SETTINGS+"->getCurrentIntensity(I)I"),"Native amplitude scaling shape");
@@ -4419,7 +4845,7 @@ public final class IshtarHookAudit {
     static final List<ClassDef> definitions = new ArrayList<>();
     static final Map<String,Method> methods = new TreeMap<>();
     static final Map<String,Field> fields = new TreeMap<>();
-    static final Set<String> roots = Set.of("IshtarAppFixes", "IshtarHaptics", "IshtarTouch", "IshtarReverse", "IshtarAutoUnlock", "IshtarCharge",
+    static final Set<String> roots = Set.of("IshtarAppFixes", "IshtarHaptics", "IshtarCharger", "IshtarTethering", "IshtarTouch", "IshtarReverse", "IshtarAutoUnlock", "IshtarCharge",
         "IshtarFodEngine", "IshtarMotion", "IshtarPanel", "IshtarParkedApps",
         "IshtarPhoneApps", "IshtarScreen", "IshtarSensors", "IshtarShake");
     static void need(boolean value, String why) { if (!value) throw new IllegalStateException(why); }

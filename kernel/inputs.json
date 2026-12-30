@@ -1,0 +1,39 @@
+{
+  "abi_xml_sha256": "502832b3aea677ab99bb73d1056c231c65c57413a1399a23f27d8cfcd627d502",
+  "base.config_sha256": "eb03e6badcccd7841043517a26838ad41473d041c09a72020690648deaf5064b",
+  "base_kernel_sha256": "89762cce5bae8c653fabd878ad1f8991b8a63379abbfb3496fd5a7cfd069605e",
+  "clang_archive_sha256": "10da0fd589cb5288e6ce95c0b6b602f381c09f93f27e3cb6eb944e595a7d187d",
+  "clang_commit": "9f759dee5cdc5f85d076c642a192f6a9232f7058",
+  "clang_directory": "clang-r450784e",
+  "commit": "f4321180a3973d19b626b3eef51871199e4e1fac",
+  "external_abi_symbols": [
+    "zs_compact",
+    "zs_create_pool",
+    "zs_destroy_pool",
+    "zs_free",
+    "zs_get_total_pages",
+    "zs_huge_class_size",
+    "zs_malloc",
+    "zs_map_object",
+    "zs_pool_stats",
+    "zs_unmap_object"
+  ],
+  "global_boot_sha256": "75b47873c80351afee0833f230357d8c09b64444bdb14c423d9fd90299388f0e",
+  "original-signing.der_sha256": "42ce4d700a17eca216ca641052d07023b458f6646de5658b73912e16872d3aa9",
+  "patched_source_files": {
+    "include/net/ishtar_tether.h": "12df2b913cb5f27f56ae3c076efac857edd012d1e47adbde9d0d4a3cc967bdf2",
+    "net/Makefile": "057ae3ab92b8e21385396e07f8666cd07dcccc03ed2ca463b08f00529a921c20",
+    "net/core/filter.c": "bba898e1910c2efabe803268587315fff25a3aeedee1b173905d0d13dfb3442a",
+    "net/ipv4/ip_forward.c": "425d38d16c08bdc302aeec99808a1041fb9a0c321142febd4af4c7321f9facd4",
+    "net/ipv6/ip6_output.c": "ceae4ee34cd59072e7c23aff2390e96ea551b87b34babe8e8552bcdadf74d83a",
+    "net/ishtar_tether.c": "4b139f396161366e35c3007b0af5512cb60b708fb3e9f982627981044c79075c"
+  },
+  "release": "5.15.194-android13-8-00019-gf4321180a397-ab15212794",
+  "source_archive_sha256": "1fd1a4add252638e8ddcfa1b5a08f687212adf4a74ae80d0ae9568e8a8f913ca",
+  "source_files": {
+    "net/Makefile": "1ee1bbbec11ce77e1545f98ef87ab0b9ad5c6609f58a568f9fcfb48a04aa3546",
+    "net/core/filter.c": "99aac0def1486fb8de46c8b199f444ad78d4be3d688d1c8fe807f010fb385cea",
+    "net/ipv4/ip_forward.c": "94737c7c5a8c149620957819457af69d83f4ddbb0e589f9e4b477ecb6d6cc53d",
+    "net/ipv6/ip6_output.c": "570f0f84eb7923b1a16ab966431b53b65d4acabfae1aa902bfd68cf46329969a"
+  }
+}

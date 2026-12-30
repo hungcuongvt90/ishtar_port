@@ -33,6 +33,8 @@ import android_auto
 import permission_overlay
 import photos
 import bootanimation as boot
+import kernel_port
+import kernel_verify
 
 SRC = Path(__file__).resolve().parent
 PROJECT = SRC.parent
@@ -273,6 +275,10 @@ def package(source, work, output, rows, pins, label=None):
         'charge_limit_pause_resume_bridge_included': True,
         'uniperf_and_custom_game_sensitivity_ported': False,
         'new_rom_flashed': False,
+        'kernel_forwarding_and_idle_patch_included': True,
+        'kernel_compatibility_receipt_sha256': digest(work / 'kernel/verified.json'),
+        'kernel_boot_and_packet_capture_tested': False,
+        'battery_idle_improvement_measured': False,
         'live_package_test_receipt_sha256': digest(work / 'oppo-removal-tested.json'),
         'gui_install_tested': False,
         'cloud_restore': 'Configuration preserved; user confirmed Global V20 restore worked'})
@@ -289,17 +295,20 @@ def main():
     parser.add_argument('--work', type=Path, default=PROJECT / '.ishtar-work/global-release')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--device-test', type=Path, default=PROJECT / INPUTS['package_test_receipt'])
+    parser.add_argument('--kernel-build', type=Path, default=PROJECT / '.ishtar-work/tethering/kernel-build',
+                        help='Kernel output verified by kernel_verify.py')
     parser.add_argument('--serial', required=True)
     args = parser.parse_args()
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,31}', args.label) is not None, 'Safe release label')
     require(args.label != INPUTS['base_label'] and len(args.label) == len(INPUTS['base_label']),
             'New release label fits the fixed archive layout')
     args.output = args.output or PROJECT / 'patched' / (NAME + args.label + '.zip')
-    for field in ('root', 'prior', 'source', 'framework_input', 'work', 'output', 'device_test'):
+    for field in ('root', 'prior', 'source', 'framework_input', 'work', 'output', 'device_test', 'kernel_build'):
         setattr(args, field, getattr(args, field).resolve())
     for path in (args.work, args.output, args.output.with_suffix('.zip.sha256')):
         require(not os.path.lexists(path), 'Refusing overwrite ' + str(path))
     pins, rows = baseline(args.prior, args.source)
+    kernel_verify.verify(args.kernel_build)
     device = json.loads(args.device_test.read_text())
     require(all(device.get(n) is True for n in ('both_oppo_packages_disabled', 'data_preserved',
             'regular_install_update_uninstall_passed', 'app_market_and_native_installer_preserved',
@@ -328,6 +337,11 @@ def main():
             run_stage(name, command, args.work, env)
     verify_native.check_probe(args.work)
     images = image(args.root, args.prior, args.work, rows)
+    images.update(kernel_port.build(args.root, args.source, args.work, rows, args.kernel_build))
+    receipt = json.loads((args.work / 'system-verified.json').read_text())
+    receipt['images'] = images
+    receipt['kernel_receipt_sha256'] = digest(args.work / 'kernel/verified.json')
+    write_json(args.work / 'system-verified.json', receipt)
     require(source_pins() == pins, 'Sources unchanged during release image build')
     package(args.source, args.work, args.output, rows, images, args.label)
     require(source_pins() == pins, 'Sources unchanged during release packaging')

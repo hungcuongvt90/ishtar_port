@@ -11,8 +11,8 @@ SRC = Path(__file__).resolve().parent
 BUNDLE = SRC / 'IshtarPort.java'
 REFERENCES = SRC / 'references/standalone-java'
 UNITS = frozenset((
-    'IshtarHookAudit.java', 'FodChecks.java', 'IshtarAppFixes.java', 'IshtarHaptics.java', 'HapticHooks.java',
-    'IshtarTouch.java', 'TouchHooks.java', 'IshtarReverse.java', 'ReverseHooks.java', 'IshtarAutoUnlock.java',
+    'IshtarHookAudit.java', 'FodChecks.java', 'IshtarAppFixes.java', 'IshtarHaptics.java', 'HapticHooks.java', 'IshtarTethering.java',
+    'IshtarTouch.java', 'TouchHooks.java', 'IshtarReverse.java', 'ReverseHooks.java', 'IshtarAutoUnlock.java', 'IshtarCharger.java',
     'IshtarCharge.java', 'IshtarFodEngine.java', 'IshtarHooks.java',
     'IshtarMotion.java', 'IshtarPanel.java', 'IshtarParkedApps.java',
     'IshtarPhoneApps.java', 'IshtarDex.java', 'IshtarScreen.java',

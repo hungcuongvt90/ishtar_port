@@ -34,7 +34,8 @@ def build(base, out, region):
     classes = app / 'classes'
     classes.mkdir(parents=True)
     run('javac', '--release', '8', '-g:none', '-Xlint:-options', '-cp', android_jar(), '-d', classes,
-        source_path('IshtarAppFixes.java', app), source_path('IshtarHaptics.java', app))
+        source_path('IshtarAppFixes.java', app), source_path('IshtarHaptics.java', app), source_path('IshtarCharger.java', app),
+        source_path('IshtarTethering.java', app))
     (app / 'boot').mkdir()
     run(sdk() / 'd8', '--release', '--min-api', '28', '--no-desugaring', '--output', app / 'boot', *classes.rglob('*.class'))
     touch = out / 'touch'
@@ -67,6 +68,7 @@ def build(base, out, region):
     with zipfile.ZipFile(base / 'framework.jar') as archive:
         activity = patch('photos', archive.read('classes.dex'), 'AppHooks', 'photos', '@in', '@out', flags=True)
         properties = patch('cloud-properties', archive.read('classes3.dex'), 'AppHooks', 'properties', '@in', '@out', flags=True)
+    activity = patch('charging-label', activity, 'AppHooks', 'labels', '@in', '@out', flags=True)
     write_jar(raw['framework'], out / 'framework.jar', {'classes.dex': activity, 'classes3.dex': properties,
         'classes7.dex': (out / 'display/boot/classes.dex').read_bytes(), 'classes8.dex': (app / 'boot/classes.dex').read_bytes()})
     with zipfile.ZipFile(base / 'services.jar') as archive:
@@ -91,6 +93,8 @@ def build(base, out, region):
                 'IshtarHaptics;->scale', 'IshtarHaptics;->feedback',
                 'IshtarTouch;->write', 'IshtarTouch;->read', 'IshtarTouch;->support', 'IshtarTouch;->game',
                 'IshtarReverse;->get', 'IshtarReverse;->set', 'IshtarReverse;->setConfig',
+                'IshtarCharger;->attach', 'IshtarCharger;->getConfig', 'IshtarCharger;->online', 'IshtarCharger;->label',
+                'IshtarTethering;->attach',
                 'IshtarAutoUnlock;->attach', 'IshtarAutoUnlock;->downgradeCategory')
     require(all(v in report for v in required), 'Existing ports, display and native haptic hooks present')
     (out / 'hooks.tsv').write_text(report)

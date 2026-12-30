@@ -3,7 +3,7 @@ from pathlib import Path
 from update import digest
 
 SRC = Path(__file__).resolve().parent
-FOLDERS = ('assets', 'docs', 'licenses', 'recovery', 'references', 'tests')
+FOLDERS = ('assets', 'docs', 'kernel', 'licenses', 'recovery', 'references', 'tests')
 IGNORED = {'.DS_Store', 'reader.so'}
 
 

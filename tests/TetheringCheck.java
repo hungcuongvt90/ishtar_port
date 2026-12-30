@@ -1,0 +1,107 @@
+package android.app;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+public final class TetheringCheck {
+    static Set<Integer> set(Integer... values) { return new HashSet<>(Arrays.asList(values)); }
+    static void check(boolean value) { if (!value) throw new AssertionError(); }
+    public static final class NativeRegexApi {
+        public String[] getTetherableWifiRegexs() { return new String[]{"wlan[0-9]+"}; }
+        public String[] getTetherableUsbRegexs() { return new String[]{"rndis[0-9]+"}; }
+    }
+    public static final class NativeLink {
+        final int type;final String name;
+        NativeLink(int type,String name) { this.type=type;this.name=name; }
+        public int getType() { return type; }
+        public String getInterface() { return name; }
+    }
+    static final class Recording implements IshtarTethering.Kernel {
+        final List<String> writes=new ArrayList<>();
+        String value=";";
+        boolean refuseReadback,failWrite;
+        public void write(String next) throws Exception {
+            writes.add(next);
+            if (failWrite && !next.equals(";")) throw new java.io.IOException("write failed");
+            value=next;
+        }
+        public String read() { return refuseReadback ? "different" : value; }
+    }
+    static final class NetdRecording extends android.os.Binder {
+        String value=";";
+        int writes,reads;
+        NetdRecording() { attachInterface(null,IshtarTethering.Netd.DESCRIPTOR); }
+        protected boolean onTransact(int code,android.os.Parcel data,android.os.Parcel reply,int flags) {
+            check(flags==0);data.enforceInterface(IshtarTethering.Netd.DESCRIPTOR);
+            check(data.readInt()==4&&data.readInt()==1);check(data.readString().equals("all"));
+            check(data.readString().equals(IshtarTethering.PARAMETER));
+            if(code==IshtarTethering.Netd.SET) { value=data.readString();writes++; }
+            else { check(code==IshtarTethering.Netd.GET);reads++; }
+            check(data.dataAvail()==0);reply.writeNoException();
+            if(code==IshtarTethering.Netd.GET)reply.writeString(value+"\n");
+            return true;
+        }
+    }
+    public static void main(String[] args) throws Exception {
+        check(IshtarTethering.policy(set(12,7),set(25,24)).equals("7,12;24,25"));
+        check(IshtarTethering.policy(set(),set(24)).equals(";"));
+        check(IshtarTethering.policy(set(7),set()).equals(";"));
+        for (Set<Integer> bad:Arrays.asList(set(0),set(-1),set(24))) {
+            try { IshtarTethering.policy(bad,set(24));throw new AssertionError("invalid link accepted"); }
+            catch (IllegalArgumentException expected) {}
+        }
+        Set<Integer> tooMany=new HashSet<>();for(int i=1;i<=17;i++)tooMany.add(i);
+        try { IshtarTethering.policy(tooMany,set(100));throw new AssertionError("too many links"); }
+        catch (IllegalArgumentException expected) {}
+        for(int i=0;i<20;i++)check(IshtarTethering.tetherType(i)==(i==0||i==1||i==4));
+        NativeRegexApi regexApi=new NativeRegexApi();
+        check(IshtarTethering.downstreamNames(regexApi,Arrays.asList("wlan1","rndis0","eth0"))
+            .equals(new HashSet<>(Arrays.asList("wlan1","rndis0"))));
+        check(IshtarTethering.downstreamNames(regexApi,Arrays.asList(new NativeLink(0,"wlan1"),
+            new NativeLink(1,"rndis0"),new NativeLink(4,"ncm0"),new NativeLink(2,"bt-pan")))
+            .equals(new HashSet<>(Arrays.asList("wlan1","rndis0","ncm0"))));
+        Recording kernel=new Recording();
+        IshtarTethering.apply(kernel,"7;24");
+        IshtarTethering.apply(kernel,"12;25");
+        IshtarTethering.apply(kernel,";");
+        check(kernel.writes.equals(Arrays.asList("7;24","12;25",";")));
+        for(boolean refused:new boolean[]{false,true}) {
+            kernel=new Recording();kernel.refuseReadback=refused;kernel.failWrite=!refused;
+            try { IshtarTethering.apply(kernel,"7;24");throw new AssertionError("failure ignored"); }
+            catch (Exception expected) {}
+            check(kernel.writes.equals(Arrays.asList("7;24",";")));
+        }
+        if(args.length==0) {
+            NetdRecording binder=new NetdRecording();
+            IshtarTethering.Netd client=new IshtarTethering.Netd(binder);
+            check(client.read().equals(";"));client.write("7;24");check(client.read().equals("7;24"));
+            client.write(";");check(binder.writes==2&&binder.reads==2);
+            ClassLoader loader=ClassLoader.getSystemClassLoader();
+            Class<?> api=Class.forName("android.net.INetd",false,loader);
+            api.getMethod("setProcSysNet",int.class,int.class,String.class,String.class,String.class);
+            api.getMethod("getProcSysNet",int.class,int.class,String.class,String.class);
+            check(api.getField("IPV4").getInt(null)==4&&api.getField("CONF").getInt(null)==1);
+            Class<?> stub=Class.forName("android.net.INetd$Stub",false,loader);
+            for(String name:new String[]{"getProcSysNet","setProcSysNet"}) {
+                java.lang.reflect.Field field=stub.getDeclaredField("TRANSACTION_"+name);field.setAccessible(true);
+                check(field.getInt(null)==(name.startsWith("get")?IshtarTethering.Netd.GET:IshtarTethering.Netd.SET));
+            }
+            Class<?> manager=Class.forName("android.net.TetheringManager");
+            manager.getMethod("getTetherableWifiRegexs");manager.getMethod("getTetherableUsbRegexs");
+            int ncm=manager.getField("TETHERING_NCM").getInt(null);
+            System.out.println("Native tether kinds: NCM="+ncm);check(ncm==4);
+            Class<?> callback=Class.forName("android.net.TetheringManager$TetheringEventCallback");
+            check(callback.isInterface());
+            callback.getMethod("onUpstreamChanged",Class.forName("android.net.Network"));
+            callback.getMethod("onTetheredInterfacesChanged",Set.class);
+            Class<?> link=Class.forName("android.net.TetheringInterface");
+            link.getMethod("getType");link.getMethod("getInterface");
+            Class.forName("android.net.LinkProperties").getMethod("getAllInterfaceNames");
+            IshtarTethering.attach(null);
+        }
+        System.out.println("PASS tether link transitions, Wi-Fi/USB/NCM scope, upstream changes, stop, bounds and kernel readback failure cleanup; no live writes");
+    }
+}
