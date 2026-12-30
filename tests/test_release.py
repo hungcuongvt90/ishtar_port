@@ -13,6 +13,28 @@ from test_bootanimation import fixture
 
 
 class ReleasePackageTests(TestCase):
+    def test_installer_binds_the_entire_final_manifest_including_padding(self):
+        old = b'title=SKYWARD_OLD test\nsystem_a=1,2,' + b'1' * 64 + b'\n'
+        old = old.ljust(4096, b' ')
+        new = old.replace(b'OLD', b'NEW').replace(b'1' * 64, b'2' * 64)
+        pin = hashlib.sha256(old).hexdigest().encode()
+        line = b'check manifest ' + pin + b'\n'
+        script = (b'#!/sbin/sh\nwork=/tmp/ishtar-old.XXXXXX\ncheck helper ' + b'a' * 64
+                  + b'\ncheck bootctl ' + b'b' * 64 + b'\n' + line + b'echo OLD verified\n')
+        def render(data, before=old):
+            return package.release_installer(data.ljust(package.rp.RESERVE, b' '), before, new, b'OLD', b'NEW')
+        result = render(script)
+        self.assertEqual(len(result), package.rp.RESERVE)
+        self.assertIn(b'check manifest ' + hashlib.sha256(new).hexdigest().encode() + b'\n', result)
+        self.assertNotIn(pin, result)
+        self.assertIn(b'check helper ' + b'a' * 64, result)
+        self.assertIn(b'check bootctl ' + b'b' * 64, result)
+        with self.assertRaisesRegex(ValueError, 'Base installer manifest'):
+            render(script, old[:-1] + b'\n')
+        for invalid in (script + line, script.replace(line, b''), script.replace(pin, b'f' * 63)):
+            with self.subTest(length=len(invalid)), self.assertRaises(ValueError):
+                render(invalid)
+
     def fixture(self):
         tree = {}
         attrs = {'security.selinux': b'u:object_r:system_file:s0'}

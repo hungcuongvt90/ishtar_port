@@ -13,6 +13,9 @@ from pathlib import Path
 INSTALLER = 'META-INF/com/google/android/update-binary'
 MANIFEST = 'manifest'
 RESERVE = 16_384
+INSTALLER_MEMBERS = ('helper', 'bootctl', 'manifest')
+CHECK_COMMAND = re.compile(rb'(?m)^[ \t]*check\b(?!\().*$')
+SEEK_COMMAND = re.compile(rb'(?m)^[ \t]*raw_seek\b(?!\().*$')
 LINE = re.compile(rb'(?m)^raw_seek ([0-9]+|@MANIFEST_OFFSET@) ([0-9]+|@MANIFEST_SIZE@) > (/tmp/ishtar-r8-recovery/manifest|"\$work/manifest")')
 
 # AVB footer images must include the footer at the physical end of the
@@ -65,25 +68,76 @@ def read_manifest(data: bytes) -> dict[str, tuple[int, int, str]]:
     return rows
 
 
-def audit(path: Path, verify_hashes: bool, *, require_full_physical: bool = False) -> None:
-    with zipfile.ZipFile(path) as z:
-        if len(set(z.namelist())) != len(z.namelist()):
-            raise ValueError('Duplicate ZIP entry')
-        if z.testzip() is not None:
-            raise ValueError('ZIP CRC check failed')
+def installer_checks(script: bytes) -> dict[str, str]:
+    """Parse the three checksum commands from the bootctl Skyward installer."""
+    checks = {}
+    for line in CHECK_COMMAND.findall(script):
+        match = re.fullmatch(rb'check (helper|bootctl|manifest) ([0-9a-f]{64})', line.strip(b' \t'))
+        if not match:
+            raise ValueError('Malformed installer check command')
+        name, pin = match.groups()
+        key = name.decode('ascii')
+        if key in checks:
+            raise ValueError('Duplicate installer check for ' + key)
+        checks[key] = pin.decode('ascii')
+    for key in INSTALLER_MEMBERS:
+        if key not in checks:
+            raise ValueError('Missing installer check for ' + key)
+    return checks
+
+
+def audit_installer(z: zipfile.ZipFile) -> None:
+    info = z.getinfo(INSTALLER)
+    if info.compress_type != zipfile.ZIP_STORED or info.file_size != RESERVE:
+        raise ValueError('Unexpected installer storage or reserved size')
+    script = z.read(info)
+    # Earlier layouts use the recovery's own bootctl and have no check commands.
+    if 'bootctl' not in z.namelist() and b'$work/bootctl' not in script and not CHECK_COMMAND.search(script):
         manifest_info = z.getinfo(MANIFEST)
-        actual_manifest = data_offset(z, manifest_info)
-        installer_info = z.getinfo(INSTALLER)
-        installer_offset = data_offset(z, installer_info)
-        with path.open('rb') as raw:
-            raw.seek(installer_offset)
-            script = raw.read(RESERVE)
         matches = list(LINE.finditer(script))
         if len(matches) != 1:
             raise ValueError('Installer must contain one manifest seek')
         found_offset, found_size = map(int, matches[0].group(1, 2))
-        if found_offset != actual_manifest or found_size != manifest_info.file_size:
+        if (manifest_info.compress_type != zipfile.ZIP_STORED or found_offset != data_offset(z, manifest_info)
+                or found_size != manifest_info.file_size):
             raise ValueError('Installer manifest seek does not match ZIP layout')
+        return
+
+    checks = installer_checks(script)
+    seeks = {}
+    for line in SEEK_COMMAND.findall(script):
+        match = re.fullmatch(rb'raw_seek ([0-9]+) ([0-9]+) > "\$work/(helper|bootctl|manifest)"'
+                             rb"(?: \|\| fail 'Cannot extract \3')?", line.strip(b' \t'))
+        if not match:
+            raise ValueError('Malformed installer raw_seek command')
+        offset, size, target = match.groups()
+        name = target.decode('ascii')
+        if name in seeks:
+            raise ValueError('Duplicate installer seek for ' + name)
+        seeks[name] = (int(offset), int(size))
+    for name, pin in checks.items():
+        if name not in seeks or name not in z.namelist():
+            raise ValueError('Missing installer seek or ZIP entry for ' + name)
+        info = z.getinfo(name)
+        offset, size = seeks[name]
+        if (info.compress_type != zipfile.ZIP_STORED or info.compress_size != info.file_size
+                or size != info.file_size or offset != data_offset(z, info)):
+            raise ValueError(f'Installer {name} seek does not match stored ZIP layout')
+        # Hash exactly the bytes dd extracts, including all manifest padding.
+        z.fp.seek(offset)
+        data = z.fp.read(size)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != pin:
+            raise ValueError('Installer SHA-256 mismatch for ' + name)
+
+
+def audit(path: Path, verify_hashes: bool, *, require_full_physical: bool = False) -> None:
+    with zipfile.ZipFile(path) as z:
+        if len(set(z.namelist())) != len(z.namelist()):
+            raise ValueError('Duplicate ZIP entry')
+        audit_installer(z)
+        if z.testzip() is not None:
+            raise ValueError('ZIP CRC check failed')
+        actual_manifest = data_offset(z, z.getinfo(MANIFEST))
         spec = read_manifest(z.read(MANIFEST))
         if 'helper' not in spec:
             raise ValueError('Missing helper manifest row')

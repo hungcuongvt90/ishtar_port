@@ -5,9 +5,87 @@ from pathlib import Path
 import unittest
 
 import recovery_pack
+import recovery_layout
+import recovery_verified
 
 
 class RecoveryPackerTests(unittest.TestCase):
+    def skyward_fixture(self, *, bundled_bootctl=True):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / 'skyward.zip'
+        arm64 = bytes.fromhex('7f454c460201') + bytes(12) + bytes.fromhex('b700')
+        with zipfile.ZipFile(path, 'w') as z:
+            z.writestr(recovery_pack.INSTALLER, b' ' * recovery_pack.RESERVE)
+            z.writestr('helper', arm64 + b'helper')
+            if bundled_bootctl:
+                z.writestr('bootctl', arm64 + b'bootctl')
+            z.writestr('manifest', b' ' * 4096)
+            z.writestr('images/system_a.img', b'unchanged system image')
+        with zipfile.ZipFile(path) as z:
+            rows = ['title=TEST']
+            for name, member in [('helper', 'helper'), ('system_a', 'images/system_a.img')]:
+                data = z.read(member)
+                offset = recovery_pack.data_offset(z, z.getinfo(member))
+                rows.append(f'{name}={offset},{len(data)},{hashlib.sha256(data).hexdigest()}')
+            manifest = ('\n'.join(rows) + '\n').encode().ljust(4096, b' ')
+            if bundled_bootctl:
+                script = recovery_verified.render(z, manifest, path.stat().st_size)
+            else:
+                offset = recovery_pack.data_offset(z, z.getinfo('manifest'))
+                script = recovery_layout.render(manifest, offset, path.stat().st_size)
+        recovery_layout.replace_stored(path, {'manifest': manifest, recovery_pack.INSTALLER: script})
+        return path, script, manifest
+
+    def test_accepts_earlier_skyward_without_bundled_bootctl(self):
+        path, _, _ = self.skyward_fixture(bundled_bootctl=False)
+        recovery_pack.audit(path, verify_hashes=True)
+
+    def test_rejects_stale_installer_hash_even_with_valid_crcs_and_partition_hashes(self):
+        path, _, manifest = self.skyward_fixture()
+        recovery_pack.audit(path, verify_hashes=True)
+        # Changing just the title leaves every image digest and offset intact.
+        revised = manifest.replace(b'title=TEST', b'title=NEXT')
+        self.assertEqual(recovery_pack.read_manifest(revised), recovery_pack.read_manifest(manifest))
+        recovery_layout.replace_stored(path, {'manifest': revised})
+        with zipfile.ZipFile(path) as z:
+            self.assertIsNone(z.testzip())
+        for hashes in (False, True):
+            with self.assertRaisesRegex(ValueError, 'Installer SHA-256 mismatch for manifest'):
+                recovery_pack.audit(path, verify_hashes=hashes)
+
+    def test_rejects_bad_raw_bindings_for_each_installer_member(self):
+        path, script, _ = self.skyward_fixture()
+        for member in (b'helper', b'bootctl', b'manifest'):
+            check = next(line for line in script.splitlines() if line.startswith(b'check ' + member + b' '))
+            seek = next(line for line in script.splitlines() if line.startswith(b'raw_seek ')
+                        and b'"$work/' + member + b'"' in line)
+            _, offset, size, rest = seek.split(b' ', 3)
+            variants = {
+                'wrong pin': (check, check[:-64] + b'0' * 64),
+                'bad pin': (check, check[:-1] + b'z'),
+                'missing check': (check, b''),
+                'duplicate check': (check, check + b'\n' + check),
+                'wrong offset': (seek, b'raw_seek 1 ' + size + b' ' + rest),
+                'wrong length': (seek, b'raw_seek ' + offset + b' 1 ' + rest),
+                'bad seek': (seek, seek.replace(b' > ', b' >> ')),
+                'missing seek': (seek, b''),
+                'duplicate seek': (seek, seek + b'\n' + seek),
+            }
+            for case, (old, new) in variants.items():
+                with self.subTest(member=member, case=case):
+                    modified = script.replace(old, new).rstrip(b' ').ljust(recovery_pack.RESERVE, b' ')
+                    recovery_layout.replace_stored(path, {recovery_pack.INSTALLER: modified})
+                    with self.assertRaisesRegex(ValueError, '[Ii]nstaller'):
+                        recovery_pack.audit(path, verify_hashes=False)
+
+    def test_bootctl_archive_cannot_omit_all_hash_checks(self):
+        path, script, _ = self.skyward_fixture()
+        stripped = b'\n'.join(line for line in script.split(b'\n') if not line.startswith(b'check '))
+        recovery_layout.replace_stored(path, {recovery_pack.INSTALLER: stripped.ljust(recovery_pack.RESERVE, b' ')})
+        with self.assertRaisesRegex(ValueError, 'Missing installer check'):
+            recovery_pack.audit(path, verify_hashes=False)
+
     def test_repairs_manifest_offset_from_final_zip_layout(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'recovery.zip'

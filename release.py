@@ -234,6 +234,25 @@ def kernel_metadata(work, rows, pins, stock_kernel):
             'kernel_release': evidence['kernel']['gki_release'], 'kernel_compatibility_receipt_sha256': digest(receipt)}
 
 
+def release_installer(script, old_manifest, manifest, previous_label, target_label):
+    """Bind the installer to the final, padded manifest without moving ZIP entries."""
+    checks = rp.installer_checks(script)
+    original = hashlib.sha256(old_manifest).hexdigest()
+    require(checks['manifest'] == original, 'Base installer manifest SHA-256 mismatch')
+    require(len(manifest) == len(old_manifest), 'Fixed manifest reservation')
+    old_temp = b'ishtar-' + previous_label.lower() + b'.'
+    new_temp = b'ishtar-' + target_label.lower() + b'.'
+    script = script.replace(previous_label, target_label).replace(old_temp, new_temp)
+    checks['manifest'] = hashlib.sha256(manifest).hexdigest()
+    script, count = re.subn(rb'(?m)^check manifest ' + original.encode() + rb'$',
+                            b'check manifest ' + checks['manifest'].encode(), script)
+    require(count == 1 and rp.installer_checks(script) == checks, 'Unique installer manifest binding')
+    require(len(script) == rp.RESERVE and target_label + b' verified' in script and new_temp in script,
+            'Labelled installer identity')
+    subprocess.run(['sh', '-n'], input=script, check=True)
+    return script
+
+
 def package(source, work, output, rows, pins, label=None, *, stock_kernel=False):
     verify_native.check_probe(work)
     metadata = kernel_metadata(work, rows, pins, stock_kernel)
@@ -256,12 +275,8 @@ def package(source, work, output, rows, pins, label=None, *, stock_kernel=False)
             manifest = manifest.replace(rows[name][2].encode(), pin.encode())
         expected = {n: (o, s, pins.get(n, h)) for n, (o, s, h) in rows.items()}
         require(rp.read_manifest(manifest) == expected and len(manifest) == len(old_manifest), 'Release manifest and fixed offsets')
-        old_temp = b'ishtar-' + previous_label.lower() + b'.'
-        new_temp = b'ishtar-' + target_label.lower() + b'.'
-        script = archive.read(rp.INSTALLER).replace(previous_label, target_label).replace(old_temp, new_temp)
-        require(len(script) == rp.RESERVE and target_label + b' verified' in script and new_temp in script,
-                'Labelled installer identity')
-        subprocess.run(['sh', '-n'], input=script, check=True)
+        script = release_installer(archive.read(rp.INSTALLER), old_manifest, manifest,
+                                   previous_label, target_label)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix='.ishtar-release-') as folder:
         temp = Path(folder) / output.name
         if sys.platform == 'darwin':
