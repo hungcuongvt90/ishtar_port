@@ -38,6 +38,11 @@ unplugged idle improvement. Compare drain and notification/call behavior after
 flashing, at the same signal strength, AOD setting and installed-app state.
 
 Build with Linux Docker, using the two archives identified by `inputs.json`.
+The build checks every archived file path, type, permission and content against
+the pinned SHA-256 content manifests. These pins were recovered from the
+original verified archives and checked against both complete upstream Git trees.
+Tar ordering, timestamps and compression metadata do not affect that check.
+The original raw archive digests remain recorded for provenance.
 
 The full LTO and debug/BTF link needs substantial memory. Use at least a
 12 GiB VM memory ceiling with additional swap, or a 16 GiB or larger Linux

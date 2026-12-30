@@ -11,16 +11,7 @@ source_archive=$1
 compiler_archive=$2
 output=$3
 [ ! -e "$output" ]
-python3 -B - "$src" "$source_archive" "$compiler_archive" <<'PY'
-import json,sys,hashlib
-from pathlib import Path
-pins=json.loads((Path(sys.argv[1])/'kernel/inputs.json').read_text())
-for name,key in zip(sys.argv[2:],('source_archive_sha256','clang_archive_sha256')):
-    h=hashlib.sha256()
-    with open(name,'rb') as stream:
-        while data:=stream.read(4*1024*1024):h.update(data)
-    if h.hexdigest()!=pins[key]:raise SystemExit('Kernel input differs: '+name)
-PY
+python3 -B "$src/kernel_archive.py" "$source_archive" "$compiler_archive"
 mkdir -p "$output"
 output=$(CDPATH= cd -- "$output" && pwd)
 container=ishtar-kernel-$$

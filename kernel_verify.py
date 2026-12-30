@@ -14,7 +14,7 @@ ARTIFACTS = ('Image', 'Module.symvers', 'System.map', '.config', 'patches.json')
 
 
 def source_pins():
-    paths = [SRC / name for name in ('kernel_prepare.py', 'kernel_build.sh', 'kernel_verify.py')]
+    paths = [SRC / name for name in ('kernel_prepare.py', 'kernel_build.sh', 'kernel_verify.py', 'kernel_archive.py')]
     paths.extend(path for path in (SRC / 'kernel').iterdir() if path.is_file())
     return {str(path.relative_to(SRC)): digest(path) for path in sorted(paths)}
 

@@ -4,7 +4,9 @@
   "base_kernel_sha256": "89762cce5bae8c653fabd878ad1f8991b8a63379abbfb3496fd5a7cfd069605e",
   "clang_archive_sha256": "10da0fd589cb5288e6ce95c0b6b602f381c09f93f27e3cb6eb944e595a7d187d",
   "clang_commit": "9f759dee5cdc5f85d076c642a192f6a9232f7058",
+  "clang_content_sha256": "62b500847d874b165ca21184a193a616848b96573e43c4d630e20917742ba5eb",
   "clang_directory": "clang-r450784e",
+  "clang_git_tree": "0fa3cd27f61cc798aa9553b856ec89b36316efb6",
   "commit": "f4321180a3973d19b626b3eef51871199e4e1fac",
   "external_abi_symbols": [
     "zs_compact",
@@ -30,10 +32,12 @@
   },
   "release": "5.15.194-android13-8-00019-gf4321180a397-ab15212794",
   "source_archive_sha256": "1fd1a4add252638e8ddcfa1b5a08f687212adf4a74ae80d0ae9568e8a8f913ca",
+  "source_content_sha256": "1800049e8dccbf747d1ec78bd812baf305cdfab8fbcede11f0eae96cd0b979df",
   "source_files": {
     "net/Makefile": "1ee1bbbec11ce77e1545f98ef87ab0b9ad5c6609f58a568f9fcfb48a04aa3546",
     "net/core/filter.c": "99aac0def1486fb8de46c8b199f444ad78d4be3d688d1c8fe807f010fb385cea",
     "net/ipv4/ip_forward.c": "94737c7c5a8c149620957819457af69d83f4ddbb0e589f9e4b477ecb6d6cc53d",
     "net/ipv6/ip6_output.c": "570f0f84eb7923b1a16ab966431b53b65d4acabfae1aa902bfd68cf46329969a"
-  }
+  },
+  "source_git_tree": "e87d40341e4942561d306794be4009ddcfff93d0"
 }
