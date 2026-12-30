@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+reader.so
+target/
+.venv/
+recovery/upstream/
+*.pem
+*.key
+*.jks
+*.keystore
+*.img
+*.zip
+*.zip.sha256
+hs_err_pid*.log

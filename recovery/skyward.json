@@ -1,0 +1,8 @@
+{
+  "added_files": [
+    "crates/skyward-crypto/src/gsi.rs"
+  ],
+  "commit": "f1a8297f1a452ba323e48510a1a65bfd5af1552e",
+  "patch_sha256": "3ca23b1f4edbd9752ced65516e7c2ae64cc2734c92db0257134bd875cf947592",
+  "repository": "https://github.com/kirklin/skyward.git"
+}

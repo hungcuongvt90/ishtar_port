@@ -1,0 +1,281 @@
+import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.Opcode;
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c;
+import com.android.tools.smali.dexlib2.iface.*;
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
+import com.android.tools.smali.dexlib2.writer.io.FileDataStore;
+import com.android.tools.smali.dexlib2.writer.pool.DexPool;
+import java.io.File;
+import java.util.*;
+
+/**
+ * Copy the ishtar enrollment callbacks and CN launcher hook, then bind the
+ * ishtar optical engine to both Global fingerprint clients: enrollment and
+ * authentication. Each proxy leaves the ColorOS method untouched.
+ */
+public final class IshtarHooks {
+    static final String FACE = "Lcom/android/server/biometrics/sensors/face/aidl/AidlResponseHandler;";
+    static final String EXT = "Lcom/android/server/biometrics/sensors/face/aidl/FaceAidlResponseHandlerExtImpl;";
+    static final String AMS = "Lcom/android/server/am/ActivityManagerService;";
+    static final String START = "startService(Landroid/app/IApplicationThread;Landroid/content/Intent;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;I)Landroid/content/ComponentName;";
+    static final String SEARCH = "tryIshtarCircleToSearch(Landroid/content/Intent;Ljava/lang/String;)Landroid/content/ComponentName;";
+    static final String HANDLE = "handleIshtarEnrollFrame(Landroid/hardware/biometrics/face/EnrollmentFrame;)Z";
+
+    // Every Global fingerprint hook is a thin proxy in front of the untouched
+    // ColorOS method, so no existing branch is reimplemented or bypassed.
+    static final String ENROLL = "Lcom/android/server/biometrics/sensors/fingerprint/aidl/FingerprintEnrollClient;";
+    static final String ENGINE = "Lcom/android/server/IshtarFodEngine;";
+    static final String SESSION = "Lcom/android/server/IshtarFodEngine$Session;";
+    static final String IDENTIFIER = "Landroid/hardware/biometrics/BiometricAuthenticator$Identifier;";
+    static final String HAL_START = "startHalOperation()V";
+    static final String HAL_STOP = "stopHalOperation()V";
+    static final String AUTH = "Lcom/android/server/biometrics/sensors/fingerprint/aidl/FingerprintAuthenticationClient;";
+    static final String ENROLL_RESULT = "onEnrollResult(" + IDENTIFIER + "I)V";
+    static final String FAIL = "onError(II)V";
+    static final String ACQUIRED = "onAcquired(II)V";
+    // Enrollment and authentication keep separate vendor engine states. Each
+    // client reverses exactly the pair it started.
+    static final String[] ENROLL_TARGET = {HAL_START, HAL_STOP, ENROLL_RESULT, FAIL, ACQUIRED};
+    static final String[] ENROLL_KEEP = {"startHalOperation$ishtar", "stopHalOperation$ishtar",
+            "onEnrollResult$ishtar", "onError$ishtar", "onAcquired$ishtar"};
+    static final String[] ENROLL_PROXY = {"onEnrollStart", "onEnrollStop", "onEnrollResult",
+            "onEnrollError", "onAcquired"};
+    static final String[] AUTH_TARGET = {HAL_START, HAL_STOP, FAIL, "handleLifecycleAfterAuth(Z)V", ACQUIRED};
+    static final String[] AUTH_KEEP = {"startHalOperation$ishtar", "stopHalOperation$ishtar",
+            "onError$ishtar", "handleLifecycleAfterAuth$ishtar", "onAcquired$ishtar"};
+    static final String[] AUTH_PROXY = {"onAuthStart", "onAuthStop", "onAuthError", "afterAuth", "onAcquired"};
+    static final String OBJECT = "Ljava/lang/Object;";
+
+    static String signature(Method m) {
+        return m.getName()+"("+String.join("",m.getParameterTypes())+")"+m.getReturnType();
+    }
+    static ClassDef merge(ClassDef current, ClassDef old, Set<String> edits) {
+        if (old == null || !Objects.equals(current.getSuperclass(),old.getSuperclass()))
+            throw new IllegalStateException(current.getType());
+        List<Field> fields = new ArrayList<>();
+        current.getFields().forEach(fields::add);
+        if (current.getType().equals(FACE)) {
+            int before = fields.size();
+            for (Field f: old.getFields()) if (f.getName().startsWith("sIshtar")) fields.add(f);
+            if (fields.size() != before+4) throw new IllegalStateException("Enrollment fields");
+        }
+        Map<String,Method> methods = new LinkedHashMap<>();
+        for (Method m: current.getMethods()) methods.put(signature(m),m);
+        Set<String> seen = new HashSet<>();
+        for (Method m: old.getMethods()) {
+            String sig = signature(m);
+            if (!edits.contains(sig)) continue;
+            Method prev = methods.put(sig,m);
+            if ((prev == null) != Set.of(SEARCH,HANDLE).contains(sig) ||
+                (prev != null && prev.getAccessFlags() != m.getAccessFlags()))
+                throw new IllegalStateException(sig);
+            seen.add(sig);
+        }
+        if (!seen.equals(edits)) throw new IllegalStateException("Unexpected v1 methods " + seen);
+        System.out.println(current.getType()+" "+seen);
+        return new ImmutableClassDef(current.getType(),current.getAccessFlags(),current.getSuperclass(),
+                current.getInterfaces(),current.getSourceFile(),current.getAnnotations(),fields,methods.values());
+    }
+
+    static BuilderInstruction35c call(Opcode opcode, String type, String name, List<String> params,
+                                      String ret, int... registers) {
+        if (registers.length > 5) throw new IllegalStateException("too many registers for " + name);
+        int[] v = new int[5];
+        for (int i = 0; i < registers.length; i++) v[i] = registers[i];
+        return new BuilderInstruction35c(opcode, registers.length, v[0], v[1], v[2], v[3], v[4],
+                new ImmutableMethodReference(type, name, params, ret));
+    }
+
+    /**
+     * Keep the original body under a new name and run it first, so the HAL
+     * session exists before the vendor engine is enabled or disabled.
+     */
+    static void hook(List<Method> out, Method m, String keep, String proxyName) {
+        MethodImplementation body = m.getImplementation();
+        List<String> params = new ArrayList<>();
+        for (CharSequence param : m.getParameterTypes()) params.add(param.toString());
+        int registers = 1 + params.size();
+        if (body == null || !m.getReturnType().equals("V") || body.getRegisterCount() < registers)
+            throw new IllegalStateException("fingerprint method " + signature(m));
+        out.add(new ImmutableMethod(m.getDefiningClass(), keep, m.getParameters(), m.getReturnType(),
+                m.getAccessFlags(), m.getAnnotations(), m.getHiddenApiRestrictions(), body));
+        int[] original = new int[registers];
+        for (int i = 0; i < registers; i++) original[i] = i;
+        MutableMethodImplementation proxy = new MutableMethodImplementation(registers);
+        if (signature(m).equals(HAL_START)) {
+            proxy.addInstruction(call(Opcode.INVOKE_STATIC, ENGINE, "beforeStart", List.of(OBJECT), "V", 0));
+        }
+        proxy.addInstruction(call(Opcode.INVOKE_VIRTUAL, m.getDefiningClass(), keep, params,
+                m.getReturnType(), original));
+        boolean result = proxyName.equals("onEnrollResult") || proxyName.equals("afterAuth");
+        proxy.addInstruction(call(Opcode.INVOKE_STATIC, ENGINE, proxyName, engineArgs(proxyName), "V",
+                proxyName.equals("onAcquired") ? original : result ? new int[]{0, registers - 1} : new int[]{0}));
+        proxy.addInstruction(new BuilderInstruction10x(Opcode.RETURN_VOID));
+        out.add(new ImmutableMethod(m.getDefiningClass(), m.getName(), m.getParameters(),
+                m.getReturnType(), m.getAccessFlags(), m.getAnnotations(), m.getHiddenApiRestrictions(), proxy));
+    }
+
+    static List<String> engineArgs(String proxyName) {
+        if (proxyName.equals("onAcquired")) return List.of(OBJECT, "I", "I");
+        if (proxyName.equals("onEnrollResult")) return List.of(OBJECT, "I");
+        if (proxyName.equals("afterAuth")) return List.of(OBJECT, "Z");
+        return List.of(OBJECT);
+    }
+
+    static ClassDef patch(ClassDef current, String[] targets, String[] keeps, String[] proxies) {
+        for (Method m : current.getMethods()) {
+            String sig = signature(m);
+            if (sig.contains("$ishtar(")) throw new IllegalStateException("already hooked " + sig);
+        }
+        List<Method> methods = new ArrayList<>();
+        boolean[] found = new boolean[targets.length];
+        for (Method m : current.getMethods()) {
+            int index = Arrays.asList(targets).indexOf(signature(m));
+            if (index < 0) methods.add(m);
+            else {
+                hook(methods, m, keeps[index], proxies[index]);
+                if (found[index]) throw new IllegalStateException("duplicate " + targets[index]);
+                found[index] = true;
+            }
+        }
+        for (int i = 0; i < found.length; i++)
+            if (!found[i]) throw new IllegalStateException("missing " + targets[i]);
+        return new ImmutableClassDef(current.getType(), current.getAccessFlags(), current.getSuperclass(),
+                current.getInterfaces(), current.getSourceFile(), current.getAnnotations(),
+                current.getFields(), methods);
+    }
+
+    static String kept(String keep, String target) {
+        return keep + target.substring(target.indexOf('('));
+    }
+
+    static void check(ClassDef client, String[] targets, String[] keeps, String[] proxies) {
+        Map<String,Method> methods = new HashMap<>();
+        for (Method m : client.getMethods()) methods.put(signature(m), m);
+        for (int i = 0; i < targets.length; i++) {
+            Method proxy = methods.get(targets[i]);
+            Method kept = methods.get(kept(keeps[i], targets[i]));
+            if (proxy == null || kept == null) throw new IllegalStateException("missing " + targets[i]);
+            if (proxy.getImplementation() == null) throw new IllegalStateException("proxy body " + targets[i]);
+            List<Instruction> body = new ArrayList<>();
+            for (Instruction instruction : proxy.getImplementation().getInstructions()) body.add(instruction);
+            if (targets[i].equals(HAL_START)) {
+                Instruction prior = body.remove(0);
+                if (prior.getOpcode() != Opcode.INVOKE_STATIC ||
+                        !((ReferenceInstruction)prior).getReference().equals(
+                            new ImmutableMethodReference(ENGINE, "beforeStart", List.of(OBJECT), "V")))
+                    throw new IllegalStateException("client identity hook");
+            }
+            if (body.size() != 3 ||
+                    proxy.getImplementation().getRegisterCount() != 1 + proxy.getParameterTypes().size())
+                throw new IllegalStateException("proxy body " + targets[i]);
+            if (proxy.getAccessFlags() != kept.getAccessFlags())
+                throw new IllegalStateException("access flags " + targets[i]);
+            if (!(body.get(0) instanceof ReferenceInstruction)
+                    || !(body.get(1) instanceof ReferenceInstruction)
+                    || body.get(0).getOpcode() != Opcode.INVOKE_VIRTUAL
+                    || body.get(1).getOpcode() != Opcode.INVOKE_STATIC
+                    || body.get(2).getOpcode() != Opcode.RETURN_VOID)
+                throw new IllegalStateException("proxy instructions " + targets[i]);
+            MethodReference original = (MethodReference) ((ReferenceInstruction) body.get(0)).getReference();
+            MethodReference engine = (MethodReference) ((ReferenceInstruction) body.get(1)).getReference();
+            if (!engine.getDefiningClass().equals(ENGINE) || !engine.getName().equals(proxies[i]))
+                throw new IllegalStateException("proxy engine call " + targets[i]);
+            if (!engine.getParameterTypes().equals(engineArgs(proxies[i])) ||
+                    !engine.getReturnType().equals("V")) throw new IllegalStateException("engine signature");
+            if (!original.getDefiningClass().equals(client.getType()) || !original.getName().equals(keeps[i]))
+                throw new IllegalStateException("proxy original call " + targets[i]);
+        }
+    }
+
+    static ClassDef single(DexFile file, String type) {
+        ClassDef found = null;
+        for (ClassDef c : file.getClasses()) {
+            if (!c.getType().equals(type)) continue;
+            if (found != null) throw new IllegalStateException("duplicate " + type);
+            found = c;
+        }
+        return found;
+    }
+
+    public static void main(String[] args) throws Exception {
+        DexFile donor = DexFileFactory.loadDexFile(new File(args[0]),null);
+        DexFile prior = DexFileFactory.loadDexFile(new File(args[1]),null);
+        String component = args[3];
+        String region = args[4];
+        boolean enrollment = component.equals("services") && region.equals("gl");
+        String engineDex = args.length > 5 ? args[5] : "";
+        Map<String,Set<String>> edits = new HashMap<>();
+        if (component.equals("oplus-services")) edits.put(EXT,Set.of("onAcquired(II)Z"));
+        else {
+            edits.put(FACE,Set.of(HANDLE,"onEnrollmentFrame(Landroid/hardware/biometrics/face/EnrollmentFrame;)V", "onEnrollmentProgress(II)V"));
+            if (region.equals("cn")) edits.put(AMS,Set.of(START,SEARCH));
+        }
+        Map<String,ClassDef> old = new HashMap<>();
+        for (ClassDef c: prior.getClasses()) if (edits.containsKey(c.getType())) old.put(c.getType(),c);
+        List<ClassDef> engine = new ArrayList<>();
+        if (enrollment) {
+            if (engineDex.isEmpty()) throw new IllegalStateException("missing engine dex");
+            DexFile built = DexFileFactory.loadDexFile(new File(engineDex), null);
+            List<String> names = new ArrayList<>();
+            for (ClassDef c : built.getClasses()) names.add(c.getType());
+            if (!Set.copyOf(names).equals(Set.of(ENGINE, SESSION)) || names.size() != 2)
+                throw new IllegalStateException("engine dex classes " + names);
+            engine.add(single(built, ENGINE));
+            engine.add(single(built, SESSION));
+            for (ClassDef cls : engine) for (Method method : cls.getMethods()) {
+                if (method.getImplementation() == null) continue;
+                for (Instruction insn : method.getImplementation().getInstructions()) {
+                    if (insn.getOpcode() == Opcode.INVOKE_CUSTOM || insn.getOpcode() == Opcode.INVOKE_CUSTOM_RANGE)
+                        throw new IllegalStateException("unsupported ART bootstrap in " + signature(method));
+                }
+            }
+            for (ClassDef c : engine) if (c == null) throw new IllegalStateException("engine class");
+        } else if (!engineDex.isEmpty()) {
+            throw new IllegalStateException("unexpected engine dex");
+        }
+        ClassDef enroll = null;
+        ClassDef auth = null;
+        DexPool pool = new DexPool(donor.getOpcodes());
+        for (ClassDef c: donor.getClasses()) {
+            String type = c.getType();
+            ClassDef next = edits.containsKey(type) ? merge(c,old.get(type),edits.remove(type)) : c;
+            if (enrollment && type.equals(ENROLL)) {
+                next = patch(next, ENROLL_TARGET, ENROLL_KEEP, ENROLL_PROXY);
+                enroll = next;
+            }
+            if (enrollment && type.equals(AUTH)) {
+                next = patch(next, AUTH_TARGET, AUTH_KEEP, AUTH_PROXY);
+                auth = next;
+            }
+            pool.internClass(next);
+        }
+        if (!edits.isEmpty() || pool.hasOverflowed()) throw new IllegalStateException("Incomplete dex");
+        if (enrollment && (enroll == null || auth == null))
+            throw new IllegalStateException("fingerprint clients missing");
+        for (ClassDef c : engine) pool.internClass(c);
+        FileDataStore store = new FileDataStore(new File(args[2]));
+        try { pool.writeTo(store); } finally { store.close(); }
+        DexFile result = DexFileFactory.loadDexFile(new File(args[2]),null);
+        if (result.getClasses().size() != donor.getClasses().size() + engine.size())
+            throw new IllegalStateException("Class count");
+        if (enrollment) {
+            ClassDef patchedEnroll = single(result, ENROLL);
+            ClassDef patchedAuth = single(result, AUTH);
+            check(patchedEnroll, ENROLL_TARGET, ENROLL_KEEP, ENROLL_PROXY);
+            check(patchedAuth, AUTH_TARGET, AUTH_KEEP, AUTH_PROXY);
+            Map<String,Method> methods = new HashMap<>();
+            for (Method m : patchedEnroll.getMethods()) methods.put(signature(m), m);
+            Method resultMethod = methods.get(ENROLL_RESULT);
+            if (resultMethod == null || !resultMethod.getParameterTypes().equals(List.of(IDENTIFIER, "I")))
+                throw new IllegalStateException("enrollment result signature");
+        }
+    }
+}

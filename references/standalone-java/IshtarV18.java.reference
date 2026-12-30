@@ -1,0 +1,189 @@
+import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction;
+import com.android.tools.smali.dexlib2.builder.instruction.*;
+import com.android.tools.smali.dexlib2.iface.*;
+import com.android.tools.smali.dexlib2.iface.instruction.*;
+import com.android.tools.smali.dexlib2.iface.reference.*;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
+import com.android.tools.smali.dexlib2.immutable.reference.*;
+import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore;
+import com.android.tools.smali.dexlib2.writer.pool.DexPool;
+import java.io.File;
+import java.nio.file.*;
+import java.util.*;
+import static com.android.tools.smali.dexlib2.Opcode.*;
+
+/** Narrow DEX edits with a complete reverse comparison of untouched methods. */
+public final class IshtarV18 {
+    static final String BRIDGE = "Landroid/hardware/IshtarSensors;";
+    static final String MAN = "Landroid/hardware/SensorManager;";
+    static final String LISTENER = "Landroid/hardware/SensorEventListener;";
+    static final String SENSOR = "Landroid/hardware/Sensor;";
+    static final String HANDLER = "Landroid/os/Handler;";
+    static final String CTX = "Landroid/content/Context;";
+    static final String HANS = "Lcom/android/server/hans/device/DeviceMonitor;";
+    static final String DELEGATE = "Lcom/android/server/display/feature/ambience/events/delegate/SensorDelegate;";
+    static final String COLOR = "Lcom/android/server/display/color/control/OplusColorAmbientAdapter;";
+    static final String CONFIG = "Lcom/android/server/display/config/device/OplusDisplayDeviceConfig;";
+    static void need(boolean ok, String message) { if (!ok) throw new IllegalStateException(message); }
+    static ImmutableMethod method(Method m, MutableMethodImplementation body) {
+        return new ImmutableMethod(m.getDefiningClass(), m.getName(), m.getParameters(), m.getReturnType(),
+                m.getAccessFlags(), m.getAnnotations(), m.getHiddenApiRestrictions(), body);
+    }
+    static byte[] encode(DexFile file, Map<String,Method> edits) throws Exception {
+        return encode(file, edits, false);
+    }
+    static Method canonical(Method m) {
+        if (m.getImplementation()==null) return m;
+        var b=new MutableMethodImplementation(m.getImplementation());
+        var code=b.getInstructions(); boolean changed=false;
+        for (int i=0;i<code.size();i++) {
+            Instruction ins=code.get(i);
+            if (ins.getOpcode()==CONST_STRING) {
+                b.replaceInstruction(i,new BuilderInstruction31c(CONST_STRING_JUMBO,
+                        ((OneRegisterInstruction)ins).getRegisterA(),
+                        (StringReference)((ReferenceInstruction)ins).getReference()));
+                changed=true;
+            } else if (ins.getOpcode()==GOTO || ins.getOpcode()==GOTO_16) {
+                b.replaceInstruction(i,new BuilderInstruction30t(GOTO_32,((BuilderOffsetInstruction)ins).getTarget()));
+                changed=true;
+            }
+        }
+        return changed ? method(m,b) : m;
+    }
+    static byte[] encode(DexFile file, Map<String,Method> edits, boolean canonical) throws Exception {
+        DexPool pool = new DexPool(file.getOpcodes());
+        Set<String> pending = new HashSet<>(edits.keySet());
+        for (ClassDef c : file.getClasses()) {
+            if (!canonical && edits.keySet().stream().noneMatch(key -> key.startsWith(c.getType()+"->"))) {
+                pool.internClass(c);
+                continue;
+            }
+            List<Method> methods = new ArrayList<>();
+            for (Method m : c.getMethods()) {
+                Method selected=pending.remove(m.toString()) ? edits.get(m.toString()) : m;
+                methods.add(canonical ? canonical(selected) : selected);
+            }
+            List<Field> fields = new ArrayList<>();
+            c.getFields().forEach(fields::add);
+            pool.internClass(new ImmutableClassDef(c.getType(), c.getAccessFlags(), c.getSuperclass(),
+                    c.getInterfaces(), c.getSourceFile(), c.getAnnotations(), fields, methods));
+        }
+        need(pending.isEmpty() && !pool.hasOverflowed(), "Complete edits within DEX limits");
+        MemoryDataStore store = new MemoryDataStore();
+        try { pool.writeTo(store); return store.getData(); } finally { store.close(); }
+    }
+    static boolean ref(Instruction i, String text) {
+        return i instanceof ReferenceInstruction && ((ReferenceInstruction)i).getReference().toString().equals(text);
+    }
+    static Method boot(Method m) {
+        MutableMethodImplementation b = new MutableMethodImplementation(m.getImplementation());
+        var code = b.getInstructions(); String name = m.getName(); int hits = 0;
+        if (name.equals("getDefaultSensor")) {
+            need(b.getRegisterCount() == 7 && code.get(0).getOpcode() == INVOKE_VIRTUAL
+                    && ref(code.get(0), MAN + "->getSensorList(I)Ljava/util/List;"), "Sensor selection shape");
+            b.addInstruction(0, IshtarHooks.call(INVOKE_STATIC, BRIDGE, "requestedWake", List.of("I","Z"), "Z", 5,6));
+            b.addInstruction(1, new BuilderInstruction11x(MOVE_RESULT,6));
+            b.addInstruction(2, IshtarHooks.call(INVOKE_STATIC, BRIDGE, "requestedType", List.of("I"), "I", 5));
+            b.addInstruction(3, new BuilderInstruction11x(MOVE_RESULT,5));
+            hits++;
+        } else {
+            String target = "Landroid/hardware/IshtarShake;->" + (name.equals("registerListener") ? "register(" + MAN+LISTENER+SENSOR+"I)Z" : "remove("+LISTENER+")"+LISTENER);
+            for (int i=0;i<code.size();i++) if (ref(code.get(i),target)) {
+                need(code.get(i).getOpcode() == INVOKE_STATIC, "Original sensor hook");
+                if (name.equals("registerListener")) b.replaceInstruction(i,IshtarHooks.call(INVOKE_STATIC,BRIDGE,"register",List.of(MAN,LISTENER,SENSOR,"I"),"Z",1,2,3,4));
+                else b.replaceInstruction(i,IshtarHooks.call(INVOKE_STATIC,BRIDGE,"remove",List.of(LISTENER),LISTENER,2));
+                hits++;
+            }
+        }
+        need(hits==1,"One sensor hook per method "+m);
+        return method(m,b);
+    }
+    static Method server(Method m) {
+        String owner=m.getDefiningClass(), name=m.getName();
+        var b=new MutableMethodImplementation(m.getImplementation()); var code=b.getInstructions(); int hits=0;
+        if (owner.equals(HANS)) {
+            need(name.equals("registerStationarySensor") && b.getTryBlocks().isEmpty(),"HANS method");
+            b=new MutableMethodImplementation(3);
+            b.addInstruction(new BuilderInstruction22c(IGET_OBJECT,0,2,new ImmutableFieldReference(HANS,"mContext",CTX)));
+            b.addInstruction(new BuilderInstruction21c(CONST_STRING,1,new ImmutableStringReference("sensor")));
+            b.addInstruction(IshtarHooks.call(INVOKE_VIRTUAL,CTX,"getSystemService",List.of("Ljava/lang/String;"),"Ljava/lang/Object;",0,1));
+            b.addInstruction(new BuilderInstruction11x(MOVE_RESULT_OBJECT,0));
+            b.addInstruction(new BuilderInstruction21c(CHECK_CAST,0,new ImmutableTypeReference(MAN)));
+            b.addInstruction(new BuilderInstruction22c(IGET_OBJECT,1,2,new ImmutableFieldReference(HANS,"mSensorEvent",LISTENER)));
+            b.addInstruction(IshtarHooks.call(INVOKE_STATIC,BRIDGE,"registerStationary",List.of(MAN,LISTENER),"Z",0,1));
+            b.addInstruction(new BuilderInstruction11x(MOVE_RESULT,0));
+            b.addInstruction(new BuilderInstruction22c(IPUT_BOOLEAN,0,2,new ImmutableFieldReference(HANS,"mUserStillRegisterRst","Z")));
+            b.addInstruction(new BuilderInstruction10x(RETURN_VOID)); hits=1;
+        } else if (owner.equals(DELEGATE)) {
+            for (int i=0;i<code.size();i++) if (ref(code.get(i),MAN+"->registerListener("+LISTENER+SENSOR+"I"+HANDLER+")Z")) {
+                need(code.get(i).getOpcode()==INVOKE_VIRTUAL && b.getRegisterCount()==8,"Light delegate shape");
+                b.replaceInstruction(i,IshtarHooks.call(INVOKE_STATIC,BRIDGE,"registerLux",List.of(MAN,LISTENER,SENSOR,"I",HANDLER),"Z",1,6,0,2,3));hits++;
+            }
+        } else if (owner.equals(COLOR) && name.equals("registerSensorIfAvailable")) {
+            need(b.getRegisterCount()==7 && b.getTryBlocks().isEmpty(),"Color registration shape");
+            b=new MutableMethodImplementation(5);
+            b.addInstruction(new BuilderInstruction22c(IGET_OBJECT,0,1,new ImmutableFieldReference(COLOR,"mSensorEvent",LISTENER)));
+            b.addInstruction(IshtarHooks.call(INVOKE_STATIC,BRIDGE,"registerColor",List.of(MAN,LISTENER,"I","I"),"Z",2,0,3,4));
+            b.addInstruction(new BuilderInstruction10x(RETURN_VOID));hits=1;
+        } else if (owner.equals(COLOR) && name.equals("handleSensorChange")) {
+            for (int i=0;i<code.size();i++) if (ref(code.get(i),SENSOR+"->getType()I")) {
+                need(code.get(i).getOpcode()==INVOKE_VIRTUAL,"CCT dispatch shape");
+                b.replaceInstruction(i,IshtarHooks.call(INVOKE_STATIC,BRIDGE,"colorType",List.of(SENSOR),"I",0));hits++;
+            }
+        } else if (owner.equals(COLOR) && name.equals("<init>")) {
+            for (int i=code.size()-1;i>=0;i--) if (code.get(i).getOpcode()==IPUT_BOOLEAN &&
+                    (ref(code.get(i),COLOR+"->mIsSupportTrueToneDualSensor:Z") || ref(code.get(i),COLOR+"->mIsSupportLut:Z"))) {
+                need(code.get(i).getOpcode()==IPUT_BOOLEAN && ((TwoRegisterInstruction)code.get(i)).getRegisterA()==1,"CCT capability shape");
+                // The bridge fuses both Xiaomi sensors. OPPO LUT coordinates are unavailable.
+                b.addInstruction(i,new BuilderInstruction11n(CONST_4,1,0));hits++;
+            }
+            need(hits==2,"CCT capability count"); hits=1;
+        } else if (owner.equals(CONFIG) && name.equals("init")) {
+            // The donor assembles its fallback path with String.concat. Patch
+            // the verified field assignment instead of searching for a literal
+            // full path which is absent from the original DEX.
+            for (int i=code.size()-1;i>=0;i--)
+                if (code.get(i).getOpcode()==IPUT_OBJECT && ref(code.get(i),
+                        CONFIG+"->mDefaultDisplayBrightnessConfigFileName:Ljava/lang/String;")) {
+                    int r=((TwoRegisterInstruction)code.get(i)).getRegisterA();
+                    b.addInstruction(i,new BuilderInstruction31c(CONST_STRING_JUMBO,r,
+                            new ImmutableStringReference("/my_product/vendor/etc/display_brightness_config_ishtar.xml")));
+                    hits++;
+                }
+        }
+        need(hits==1,"Expected one scoped edit "+m+" got "+hits);
+        return method(m,b);
+    }
+    public static void main(String[] args) throws Exception {
+        var src=DexFileFactory.loadDexFile(new File(args[1]),null);
+        Map<String,Method> old=new TreeMap<>(), edits=new TreeMap<>();
+        boolean boot=args[0].equals("boot");
+        for (ClassDef c:src.getClasses()) for (Method m:c.getMethods()) {
+            if (m.getImplementation()==null) continue;
+            String owner=m.getDefiningClass(), name=m.getName(), key=m.toString();
+            boolean match=boot ? owner.equals(MAN) && (key.endsWith("->getDefaultSensor(IZ)"+SENSOR) || key.endsWith("->registerListener("+LISTENER+SENSOR+"I)Z") || key.endsWith("->unregisterListener("+LISTENER+")V"))
+                : owner.equals(HANS) && name.equals("registerStationarySensor")
+                    || owner.equals(DELEGATE) && name.equals("registerSensorForType")
+                    || owner.equals(COLOR) && Set.of("<init>","registerSensorIfAvailable","handleSensorChange").contains(name)
+                    || owner.equals(CONFIG) && name.equals("init");
+            if (match) { old.put(key,m); edits.put(key,boot?boot(m):server(m)); }
+        }
+        need(edits.size()==(boot?3:6),"Expected scoped method set, got "+edits.keySet());
+        Files.write(Path.of(args[2]),encode(src,edits));
+        var out=DexFileFactory.loadDexFile(new File(args[2]),null);
+        IshtarR5.compareOrder(src,out);
+        // Added references can promote unrelated const-string instructions
+        // across the 16-bit pool boundary. Compare canonical encodings so
+        // this width change cannot hide or falsely report a semantic edit.
+        byte[] expected=encode(src,Map.of(),true), reversed=encode(out,old,true);
+        if (!Arrays.equals(expected,reversed)) {
+            Files.write(Path.of(args[2]+".expected.dex"),expected);
+            Files.write(Path.of(args[2]+".reversed.dex"),reversed);
+        }
+        need(Arrays.equals(expected,reversed),"Unrelated DEX mutation");
+        System.out.println("Verified "+edits.size()+" scoped sensor methods and every original class/member order");
+    }
+}

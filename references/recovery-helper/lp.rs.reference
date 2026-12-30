@@ -1,0 +1,4 @@
+// Use the maintained implementation in src/lp.rs.
+#[path = "src/lp.rs"]
+mod current;
+pub use current::*;

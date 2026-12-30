@@ -1,0 +1,1494 @@
+{
+  "active_paths": [
+    ".gitattributes",
+    ".gitignore",
+    "BUILD_REPORT.md",
+    "CONNECTIONS.md",
+    "IshtarPort.java",
+    "README.md",
+    "XIAOMI_VENDOR_AUDIT.md",
+    "android_auto.py",
+    "assets/android-auto-18.2.664664/README.md",
+    "assets/android-auto-18.2.664664/base.apk",
+    "assets/android-auto-18.2.664664/split_config.arm64_v8a.apk",
+    "assets/android-auto-18.2.664664/split_config.en.apk",
+    "assets/android-auto-18.2.664664/split_config.xxxhdpi.apk",
+    "assets/google-photos-8.4.0.1038368332/base.apk",
+    "assets/google-photos-8.4.0.1038368332/capture.json",
+    "assets/google-photos-8.4.0.1038368332/split_config.arm64_v8a.apk",
+    "assets/google-photos-8.4.0.1038368332/split_config.en.apk",
+    "assets/google-photos-8.4.0.1038368332/split_config.xxxhdpi.apk",
+    "assets/permission-overlay/AndroidManifest.xml",
+    "assets/permission-overlay/res/drawable/ishtar_permission_button.xml",
+    "assets/permission-overlay/res/drawable/ishtar_permission_dialog.xml",
+    "assets/permission-overlay/res/values-night/colors.xml",
+    "assets/permission-overlay/res/values/colors.xml",
+    "assets/permission-overlay/res/values/styles.xml",
+    "assets/permission-overlay/res/xml/overlays.xml",
+    "bootanimation.py",
+    "build.sh",
+    "build_apps.py",
+    "build_cloud.py",
+    "build_cn.py",
+    "build_ports.py",
+    "build_sensors.py",
+    "builder.py",
+    "camera_check.py",
+    "checks.py",
+    "cn-inputs.json",
+    "cn_gms.py",
+    "color.py",
+    "compile.sh",
+    "copy_recovery_zip.py",
+    "docs/PORT_REVIEW.md",
+    "docs/releases/CN_V19.md",
+    "docs/releases/FINGERPRINT_R7.md",
+    "docs/releases/V14.md",
+    "docs/releases/V15.md",
+    "docs/releases/V16.md",
+    "docs/releases/V17.md",
+    "docs/releases/V18.md",
+    "docs/releases/V19.md",
+    "docs/releases/V20.md",
+    "framework.py",
+    "framework_apps.py",
+    "framework_base.py",
+    "framework_cloud.py",
+    "framework_cn.py",
+    "framework_display.py",
+    "framework_native.py",
+    "framework_ports.py",
+    "framework_sensors.py",
+    "hardware.py",
+    "hardware_audit.py",
+    "hyper.py",
+    "idle_check.py",
+    "images.py",
+    "inputs.sha256",
+    "ir_remote.py",
+    "ishtar_display.py",
+    "ishtar_sensors.json",
+    "java_sources.py",
+    "licenses/PixelMask-MIT.txt",
+    "oplus_clients.py",
+    "pack_filesystem.py",
+    "package.py",
+    "permission_overlay.py",
+    "photos.py",
+    "probe.sh",
+    "probe_apps.sh",
+    "probe_cloud.sh",
+    "probe_display.sh",
+    "probe_ports.sh",
+    "probe_sensors.sh",
+    "provenance.py",
+    "readback.py",
+    "reader.c",
+    "recovery/README.md",
+    "recovery/bootctl/Cargo.lock",
+    "recovery/bootctl/Cargo.toml",
+    "recovery/bootctl/src/main.rs",
+    "recovery/helper/Cargo.lock",
+    "recovery/helper/Cargo.toml",
+    "recovery/helper/src/core.rs",
+    "recovery/helper/src/dm.rs",
+    "recovery/helper/src/handoff.rs",
+    "recovery/helper/src/lp.rs",
+    "recovery/helper/src/main.rs",
+    "recovery/prepare.py",
+    "recovery/skyward.json",
+    "recovery/skyward.patch",
+    "recovery_apps.py",
+    "recovery_capacity.py",
+    "recovery_cloud.py",
+    "recovery_cn.py",
+    "recovery_display.py",
+    "recovery_framework.py",
+    "recovery_layout.py",
+    "recovery_pack.py",
+    "recovery_ports.py",
+    "recovery_sensors.py",
+    "recovery_verified.py",
+    "references/recovery-helper/bootctl-Cargo.toml.reference",
+    "references/recovery-helper/dm.rs.reference",
+    "references/recovery-helper/lp.rs.reference",
+    "references/recovery-helper/main.rs.reference",
+    "references/recovery-helper/skyward-header.patch.reference",
+    "references/source-layout/BUILD_REPORT.md.reference",
+    "references/source-layout/CN_V19.md.reference",
+    "references/source-layout/FINGERPRINT_R7.md.reference",
+    "references/source-layout/IshtarPort.java.reference",
+    "references/source-layout/README.md.reference",
+    "references/source-layout/V14.md.reference",
+    "references/source-layout/V15.md.reference",
+    "references/source-layout/V16.md.reference",
+    "references/source-layout/V17.md.reference",
+    "references/source-layout/V18.md.reference",
+    "references/source-layout/V19.md.reference",
+    "references/source-layout/V20.md.reference",
+    "references/source-layout/V21_CONNECTIONS.md.reference",
+    "references/source-layout/XIAOMI_VENDOR_AUDIT.md.reference",
+    "references/source-layout/build.sh.reference",
+    "references/source-layout/builder.py.reference",
+    "references/source-layout/camera_check.py.reference",
+    "references/source-layout/checks.py.reference",
+    "references/source-layout/cn-v19-inputs.json.reference",
+    "references/source-layout/color.py.reference",
+    "references/source-layout/compile.sh.reference",
+    "references/source-layout/copy_recovery_zip.py.reference",
+    "references/source-layout/framework.py.reference",
+    "references/source-layout/hardware.py.reference",
+    "references/source-layout/hyper.py.reference",
+    "references/source-layout/idle_check.py.reference",
+    "references/source-layout/images.py.reference",
+    "references/source-layout/ishtar_display.py.reference",
+    "references/source-layout/ishtar_sensors.json.reference",
+    "references/source-layout/java_sources.py.reference",
+    "references/source-layout/oplus_clients.py.reference",
+    "references/source-layout/pack_cn_v19.py.reference",
+    "references/source-layout/pack_v17.py.reference",
+    "references/source-layout/pack_v18.py.reference",
+    "references/source-layout/pack_v19.py.reference",
+    "references/source-layout/pack_v20.py.reference",
+    "references/source-layout/pack_v21.py.reference",
+    "references/source-layout/package.py.reference",
+    "references/source-layout/preserved.json",
+    "references/source-layout/r5_framework.py.reference",
+    "references/source-layout/readback.py.reference",
+    "references/source-layout/recovery_pack.py.reference",
+    "references/source-layout/sign.py.reference",
+    "references/source-layout/skyward_cn_v19.py.reference",
+    "references/source-layout/skyward_v14.py.reference",
+    "references/source-layout/skyward_v15.py.reference",
+    "references/source-layout/skyward_v16.py.reference",
+    "references/source-layout/skyward_v17.py.reference",
+    "references/source-layout/skyward_v18.py.reference",
+    "references/source-layout/skyward_v19.py.reference",
+    "references/source-layout/skyward_v20.py.reference",
+    "references/source-layout/skyward_v5.py.reference",
+    "references/source-layout/skyward_v7.py.reference",
+    "references/source-layout/superimg.py.reference",
+    "references/source-layout/test_fod.py.reference",
+    "references/source-layout/tests/AppFixesCheck.java.reference",
+    "references/source-layout/tests/AutoHookShapeCheck.java.reference",
+    "references/source-layout/tests/ChargeChecks.java.reference",
+    "references/source-layout/tests/CloudPropertiesCheck.java.reference",
+    "references/source-layout/tests/CloudRestoreCheck.java.reference",
+    "references/source-layout/tests/FodChecks.java.reference",
+    "references/source-layout/tests/FodRuntimeCheck.java.reference",
+    "references/source-layout/tests/FrameworkBundleCheck.java.reference",
+    "references/source-layout/tests/FrameworkRuntimeCheck.java.reference",
+    "references/source-layout/tests/HapticsCheck.java.reference",
+    "references/source-layout/tests/IRRuntimeCheck.java.reference",
+    "references/source-layout/tests/IndicatorRuntimeCheck.java.reference",
+    "references/source-layout/tests/IndicatorV16Check.java.reference",
+    "references/source-layout/tests/MotionChecks.java.reference",
+    "references/source-layout/tests/NativeHardwareCheck.java.reference",
+    "references/source-layout/tests/PanelChecks.java.reference",
+    "references/source-layout/tests/PanelRoutingCheck.java.reference",
+    "references/source-layout/tests/PanelV16Checks.java.reference",
+    "references/source-layout/tests/ParkedAppsCheck.java.reference",
+    "references/source-layout/tests/PermissionOverlayCheck.java.reference",
+    "references/source-layout/tests/PhoneRowsCheck.java.reference",
+    "references/source-layout/tests/PhotosClusterCheck.java.reference",
+    "references/source-layout/tests/PhotosEarlyApplication.java.reference",
+    "references/source-layout/tests/PhotosEarlyCheck.java.reference",
+    "references/source-layout/tests/ProbeMain.java.reference",
+    "references/source-layout/tests/SensorFrameworkCheck.java.reference",
+    "references/source-layout/tests/SensorInventoryCheck.java.reference",
+    "references/source-layout/tests/SensorRuntimeCheck.java.reference",
+    "references/source-layout/tests/SensorsCheck.java.reference",
+    "references/source-layout/tests/SettingsUiCheck.java.reference",
+    "references/source-layout/tests/test_camera.py.reference",
+    "references/source-layout/tests/test_cn.py.reference",
+    "references/source-layout/tests/test_cn_v19.py.reference",
+    "references/source-layout/tests/test_fixed_global.py.reference",
+    "references/source-layout/tests/test_fod.py.reference",
+    "references/source-layout/tests/test_global.py.reference",
+    "references/source-layout/tests/test_haptics.py.reference",
+    "references/source-layout/tests/test_idle_check.py.reference",
+    "references/source-layout/tests/test_images.py.reference",
+    "references/source-layout/tests/test_install.py.reference",
+    "references/source-layout/tests/test_panel.py.reference",
+    "references/source-layout/tests/test_r4.py.reference",
+    "references/source-layout/tests/test_r5.py.reference",
+    "references/source-layout/tests/test_readback.py.reference",
+    "references/source-layout/tests/test_recovery_pack.py.reference",
+    "references/source-layout/tests/test_skyward_v5.py.reference",
+    "references/source-layout/tests/test_v14.py.reference",
+    "references/source-layout/tests/test_v15.py.reference",
+    "references/source-layout/tests/test_v16.py.reference",
+    "references/source-layout/tests/test_v17.py.reference",
+    "references/source-layout/tests/test_v18.py.reference",
+    "references/source-layout/tests/test_v19.py.reference",
+    "references/source-layout/tests/test_v20.py.reference",
+    "references/source-layout/tests/test_v21_bootanimation.py.reference",
+    "references/source-layout/tests/test_v21_hardware.py.reference",
+    "references/source-layout/tests/test_v21_package.py.reference",
+    "references/source-layout/trim_global.py.reference",
+    "references/source-layout/update-binary.in.reference",
+    "references/source-layout/update-binary.recovery.in.reference",
+    "references/source-layout/update-binary.skyward.in.reference",
+    "references/source-layout/update-binary.v14.in.reference",
+    "references/source-layout/update.py.reference",
+    "references/source-layout/v14_system.py.reference",
+    "references/source-layout/v14_tools.sh.reference",
+    "references/source-layout/v16_framework.py.reference",
+    "references/source-layout/v16_packfs.py.reference",
+    "references/source-layout/v16_probe.sh.reference",
+    "references/source-layout/v16_system.py.reference",
+    "references/source-layout/v17_framework.py.reference",
+    "references/source-layout/v17_probe.sh.reference",
+    "references/source-layout/v17_system.py.reference",
+    "references/source-layout/v18_config.py.reference",
+    "references/source-layout/v18_framework.py.reference",
+    "references/source-layout/v18_probe.sh.reference",
+    "references/source-layout/v18_system.py.reference",
+    "references/source-layout/v19_auto.py.reference",
+    "references/source-layout/v19_cn_framework.py.reference",
+    "references/source-layout/v19_cn_gms.py.reference",
+    "references/source-layout/v19_cn_sign.py.reference",
+    "references/source-layout/v19_cn_system.py.reference",
+    "references/source-layout/v19_framework.py.reference",
+    "references/source-layout/v19_probe.sh.reference",
+    "references/source-layout/v19_remote.py.reference",
+    "references/source-layout/v19_system.py.reference",
+    "references/source-layout/v20_framework.py.reference",
+    "references/source-layout/v20_permissions.py.reference",
+    "references/source-layout/v20_photos.py.reference",
+    "references/source-layout/v20_probe.sh.reference",
+    "references/source-layout/v20_system.py.reference",
+    "references/source-layout/v20_verify.py.reference",
+    "references/source-layout/v21_bootanimation.py.reference",
+    "references/source-layout/v21_framework.py.reference",
+    "references/source-layout/v21_hardware_audit.py.reference",
+    "references/source-layout/v21_probe.sh.reference",
+    "references/source-layout/v21_verify.py.reference",
+    "references/source-layout/verify_build.py.reference",
+    "references/standalone-java/FodChecks.java.reference",
+    "references/standalone-java/IshtarAppFixes.java.reference",
+    "references/standalone-java/IshtarAutoUnlock.java.reference",
+    "references/standalone-java/IshtarCharge.java.reference",
+    "references/standalone-java/IshtarFodEngine.java.reference",
+    "references/standalone-java/IshtarHooks.java.reference",
+    "references/standalone-java/IshtarMotion.java.reference",
+    "references/standalone-java/IshtarPanel.java.reference",
+    "references/standalone-java/IshtarParkedApps.java.reference",
+    "references/standalone-java/IshtarPhoneApps.java.reference",
+    "references/standalone-java/IshtarR5.java.reference",
+    "references/standalone-java/IshtarScreen.java.reference",
+    "references/standalone-java/IshtarSensors.java.reference",
+    "references/standalone-java/IshtarShake.java.reference",
+    "references/standalone-java/IshtarV16.java.reference",
+    "references/standalone-java/IshtarV17.java.reference",
+    "references/standalone-java/IshtarV18.java.reference",
+    "references/standalone-java/PanelHooks.java.reference",
+    "references/standalone-java/SensorCallAudit.java.reference",
+    "references/standalone-java/preserved.json",
+    "release-inputs.json",
+    "release.py",
+    "sensor_config.py",
+    "sign.py",
+    "sign_cn.py",
+    "source_layout.py",
+    "superimg.py",
+    "system_apps.py",
+    "system_base.py",
+    "system_cloud.py",
+    "system_cn.py",
+    "system_display.py",
+    "system_ports.py",
+    "system_sensors.py",
+    "test_fod.py",
+    "tests/AppFixesCheck.java",
+    "tests/AutoHookShapeCheck.java",
+    "tests/ChargeChecks.java",
+    "tests/CloudPropertiesCheck.java",
+    "tests/CloudRestoreCheck.java",
+    "tests/FodChecks.java",
+    "tests/FodRuntimeCheck.java",
+    "tests/FrameworkBundleCheck.java",
+    "tests/FrameworkRuntimeCheck.java",
+    "tests/HapticsCheck.java",
+    "tests/IRRuntimeCheck.java",
+    "tests/IndicatorLayoutCheck.java",
+    "tests/IndicatorRuntimeCheck.java",
+    "tests/MotionChecks.java",
+    "tests/NativeHardwareCheck.java",
+    "tests/PanelChecks.java",
+    "tests/PanelProfileChecks.java",
+    "tests/PanelRoutingCheck.java",
+    "tests/ParkedAppsCheck.java",
+    "tests/PermissionOverlayCheck.java",
+    "tests/PhoneRowsCheck.java",
+    "tests/PhotosClusterCheck.java",
+    "tests/PhotosEarlyApplication.java",
+    "tests/PhotosEarlyCheck.java",
+    "tests/ProbeMain.java",
+    "tests/SensorFrameworkCheck.java",
+    "tests/SensorInventoryCheck.java",
+    "tests/SensorRuntimeCheck.java",
+    "tests/SensorsCheck.java",
+    "tests/SettingsUiCheck.java",
+    "tests/test_app_integration.py",
+    "tests/test_bootanimation.py",
+    "tests/test_camera.py",
+    "tests/test_cloud_integration.py",
+    "tests/test_cn.py",
+    "tests/test_cn_ports.py",
+    "tests/test_device_adaptations.py",
+    "tests/test_display_integration.py",
+    "tests/test_fixed_global.py",
+    "tests/test_fod.py",
+    "tests/test_global.py",
+    "tests/test_haptics.py",
+    "tests/test_idle_check.py",
+    "tests/test_images.py",
+    "tests/test_install.py",
+    "tests/test_native_compatibility.py",
+    "tests/test_native_hardware.py",
+    "tests/test_panel.py",
+    "tests/test_ports.py",
+    "tests/test_readback.py",
+    "tests/test_recovery_framework.py",
+    "tests/test_recovery_layout.py",
+    "tests/test_recovery_pack.py",
+    "tests/test_recovery_verified.py",
+    "tests/test_release.py",
+    "tests/test_sensor_integration.py",
+    "tools.sh",
+    "trim_global.py",
+    "update-binary.in",
+    "update-binary.recovery.in",
+    "update-binary.skyward.in",
+    "update-binary.verified.in",
+    "update.py",
+    "verify_build.py",
+    "verify_cloud.py",
+    "verify_native.py"
+  ],
+  "baseline_additions": [
+    "pack_v21.py",
+    "references/standalone-java/FodChecks.java.reference",
+    "references/standalone-java/IshtarAppFixes.java.reference",
+    "references/standalone-java/IshtarAutoUnlock.java.reference",
+    "references/standalone-java/IshtarCharge.java.reference",
+    "references/standalone-java/IshtarFodEngine.java.reference",
+    "references/standalone-java/IshtarHooks.java.reference",
+    "references/standalone-java/IshtarMotion.java.reference",
+    "references/standalone-java/IshtarPanel.java.reference",
+    "references/standalone-java/IshtarParkedApps.java.reference",
+    "references/standalone-java/IshtarPhoneApps.java.reference",
+    "references/standalone-java/IshtarR5.java.reference",
+    "references/standalone-java/IshtarScreen.java.reference",
+    "references/standalone-java/IshtarSensors.java.reference",
+    "references/standalone-java/IshtarShake.java.reference",
+    "references/standalone-java/IshtarV16.java.reference",
+    "references/standalone-java/IshtarV17.java.reference",
+    "references/standalone-java/IshtarV18.java.reference",
+    "references/standalone-java/PanelHooks.java.reference",
+    "references/standalone-java/SensorCallAudit.java.reference",
+    "references/standalone-java/preserved.json",
+    "tests/HapticsCheck.java",
+    "tests/NativeHardwareCheck.java",
+    "tests/test_v21_bootanimation.py",
+    "tests/test_v21_hardware.py",
+    "tests/test_v21_package.py",
+    "v21_bootanimation.py",
+    "v21_framework.py",
+    "v21_hardware_audit.py",
+    "v21_probe.sh",
+    "v21_verify.py"
+  ],
+  "baseline_changes": [
+    "IshtarPort.java",
+    "build.sh",
+    "java_sources.py",
+    "tests/PanelChecks.java",
+    "tests/PanelRoutingCheck.java",
+    "tests/PanelV16Checks.java",
+    "tests/test_cn_v19.py",
+    "tests/test_v19.py",
+    "v19_framework.py"
+  ],
+  "description": "Original source layout before stable feature names; byte-preserved, never compiled.",
+  "files": {
+    "BUILD_REPORT.md": {
+      "active": "BUILD_REPORT.md",
+      "reference": "references/source-layout/BUILD_REPORT.md.reference",
+      "sha256": "aa80137b49330f614a2f0c69017668f6c5106e8536a88418e5d92c94e14177bd"
+    },
+    "CN_V19.md": {
+      "active": "docs/releases/CN_V19.md",
+      "reference": "references/source-layout/CN_V19.md.reference",
+      "sha256": "be8b668cb1ca6acd9e8d7b8374d6e0ad0d56f25b2ea6be795476268d125af8e3"
+    },
+    "FINGERPRINT_R7.md": {
+      "active": "docs/releases/FINGERPRINT_R7.md",
+      "reference": "references/source-layout/FINGERPRINT_R7.md.reference",
+      "sha256": "40fb2a512269c29d16a8d87eb869ac0bf80cc4121862fec307a8e5a865cc2524"
+    },
+    "IshtarPort.java": {
+      "active": "IshtarPort.java",
+      "reference": "references/source-layout/IshtarPort.java.reference",
+      "sha256": "cb1ec212274b3bb12c155926c08dad877e1d67dedbbb7570c7923d620fb6ab26"
+    },
+    "README.md": {
+      "active": "README.md",
+      "reference": "references/source-layout/README.md.reference",
+      "sha256": "a0309f8676d42b31dbbc9af5699b17481db65a53d0c0b4eab9b6e1aa508d78e7"
+    },
+    "V14.md": {
+      "active": "docs/releases/V14.md",
+      "reference": "references/source-layout/V14.md.reference",
+      "sha256": "b56d3c47f9b20b60080e2209f8e2223bbef67a17d4a6bfb60d890607a17538a0"
+    },
+    "V15.md": {
+      "active": "docs/releases/V15.md",
+      "reference": "references/source-layout/V15.md.reference",
+      "sha256": "31fb57f7d6139c31b0abe405c51ca62d4e87063a04262a298542aafaea439a5d"
+    },
+    "V16.md": {
+      "active": "docs/releases/V16.md",
+      "reference": "references/source-layout/V16.md.reference",
+      "sha256": "face56fb2c791c2005cefa8944478001f771a9b0eeecb0126633d80d25b76a30"
+    },
+    "V17.md": {
+      "active": "docs/releases/V17.md",
+      "reference": "references/source-layout/V17.md.reference",
+      "sha256": "0c93c08919d7dc865ff5120a0c92df60201bbc02b66a9d6da7303b7c035630e4"
+    },
+    "V18.md": {
+      "active": "docs/releases/V18.md",
+      "reference": "references/source-layout/V18.md.reference",
+      "sha256": "857dca6e223b0fd6495ee25bde27bb99b80f17fd1e4ffcba485d2f935fd9a87b"
+    },
+    "V19.md": {
+      "active": "docs/releases/V19.md",
+      "reference": "references/source-layout/V19.md.reference",
+      "sha256": "f908e4555556923879e4d37df81510d6745cef15ff5c5adcb02e4ff522e3a9bb"
+    },
+    "V20.md": {
+      "active": "docs/releases/V20.md",
+      "reference": "references/source-layout/V20.md.reference",
+      "sha256": "c6c32e50d7e8fcd63bfc0841feb6ce1d0faeb8681256bc51a1b4f4332c55c98e"
+    },
+    "V21_CONNECTIONS.md": {
+      "active": "CONNECTIONS.md",
+      "reference": "references/source-layout/V21_CONNECTIONS.md.reference",
+      "sha256": "95d4f09402f231b802feeb0a3a40a018c0be960a39ba70df87f29c0b6376fc7c"
+    },
+    "XIAOMI_VENDOR_AUDIT.md": {
+      "active": "XIAOMI_VENDOR_AUDIT.md",
+      "reference": "references/source-layout/XIAOMI_VENDOR_AUDIT.md.reference",
+      "sha256": "75d3bd1c0aa66a4cd6c6b03a10015c66549bdda9fb0a4d03c2f3305d951a8a05"
+    },
+    "build.sh": {
+      "active": "build.sh",
+      "reference": "references/source-layout/build.sh.reference",
+      "sha256": "f9dd6f078588cceee6036d6644d2576912252f36c3b93351e9c6e4a46a172b62"
+    },
+    "builder.py": {
+      "active": "builder.py",
+      "reference": "references/source-layout/builder.py.reference",
+      "sha256": "d8d6d75bda7985b5d5fcb2d2d5d41664fac061f82c3416d6e3e4a48d67dd341a"
+    },
+    "camera_check.py": {
+      "active": "camera_check.py",
+      "reference": "references/source-layout/camera_check.py.reference",
+      "sha256": "2af1668fb80a71a844c034bcf90658210deb68d62289108f0e3e60d195090c8d"
+    },
+    "checks.py": {
+      "active": "checks.py",
+      "reference": "references/source-layout/checks.py.reference",
+      "sha256": "d3198e896a7b96db0429820cc176a98f43744044d477098aebb123ca9491019e"
+    },
+    "cn-v19-inputs.json": {
+      "active": "cn-inputs.json",
+      "reference": "references/source-layout/cn-v19-inputs.json.reference",
+      "sha256": "007209b603892a9f5ae075fe47295fc3444dd0ffcf3a4769a66943b4d212d3ff"
+    },
+    "color.py": {
+      "active": "color.py",
+      "reference": "references/source-layout/color.py.reference",
+      "sha256": "24bfc43a7a2c1daf21d7fce5430f791d0154a4b3c0c97a77e91eb11e5cd89e09"
+    },
+    "compile.sh": {
+      "active": "compile.sh",
+      "reference": "references/source-layout/compile.sh.reference",
+      "sha256": "5ae81cd08010175295089e35f0bc9bb3922edd72875ef7048f6497a128c543b1"
+    },
+    "copy_recovery_zip.py": {
+      "active": "copy_recovery_zip.py",
+      "reference": "references/source-layout/copy_recovery_zip.py.reference",
+      "sha256": "2a0f498fcfa7cb900778f728b4348bd78bb8762bcf7d2a08fe3a08701b811550"
+    },
+    "framework.py": {
+      "active": "framework.py",
+      "reference": "references/source-layout/framework.py.reference",
+      "sha256": "ee9f6ee122de29f5df38a017b70cc6fe4f27ffdf83becedf6aaf0923ebff9cb4"
+    },
+    "hardware.py": {
+      "active": "hardware.py",
+      "reference": "references/source-layout/hardware.py.reference",
+      "sha256": "a33b0b11b7c33621a7b122f35dc86a15bf09ea1535ea453eb9361fec4846a806"
+    },
+    "hyper.py": {
+      "active": "hyper.py",
+      "reference": "references/source-layout/hyper.py.reference",
+      "sha256": "27a696afe39f596712e323090eea104cdb64796db8d4dd6cdb2e27617eddecf9"
+    },
+    "idle_check.py": {
+      "active": "idle_check.py",
+      "reference": "references/source-layout/idle_check.py.reference",
+      "sha256": "bd305cceb10c3dba405a78017229bad47cb272f3dd141e0454daa4737e214ff1"
+    },
+    "images.py": {
+      "active": "images.py",
+      "reference": "references/source-layout/images.py.reference",
+      "sha256": "671d93d630c3a9b89cf1c7d8f4fb588092b6c5fcba6f373ecb2863aeee5af8b8"
+    },
+    "ishtar_display.py": {
+      "active": "ishtar_display.py",
+      "reference": "references/source-layout/ishtar_display.py.reference",
+      "sha256": "768191cb47783a582445a1fac7b05f2df98c40625e264e2f019454adacfa93dd"
+    },
+    "ishtar_sensors.json": {
+      "active": "ishtar_sensors.json",
+      "reference": "references/source-layout/ishtar_sensors.json.reference",
+      "sha256": "a3a8d8d4f6c7e19389c66d2b839dec7eaab10a6e6d3c8009c7d0f21dce257c28"
+    },
+    "java_sources.py": {
+      "active": "java_sources.py",
+      "reference": "references/source-layout/java_sources.py.reference",
+      "sha256": "38dd8599bb4f4dab690cdc55d3fa65c22c1d05b97947d2710d5ae6138b2c78a3"
+    },
+    "oplus_clients.py": {
+      "active": "oplus_clients.py",
+      "reference": "references/source-layout/oplus_clients.py.reference",
+      "sha256": "fb9d227ebb99b147394309229644e0549e6786ed850dc29959397dfd29fccb15"
+    },
+    "pack_cn_v19.py": {
+      "active": "build_cn.py",
+      "reference": "references/source-layout/pack_cn_v19.py.reference",
+      "sha256": "f1349c00294b56c9b25d4b25393b743f713a3347e70760400bca063861dfe814"
+    },
+    "pack_v17.py": {
+      "active": "build_apps.py",
+      "reference": "references/source-layout/pack_v17.py.reference",
+      "sha256": "5fd55b1b457211769cad2e8efacc6514f03d07b885f89b0cb87f6699393c553a"
+    },
+    "pack_v18.py": {
+      "active": "build_sensors.py",
+      "reference": "references/source-layout/pack_v18.py.reference",
+      "sha256": "af5d098578e924279035e65ec7b123afeef4a727c8c8b699635c567e3cf8e830"
+    },
+    "pack_v19.py": {
+      "active": "build_ports.py",
+      "reference": "references/source-layout/pack_v19.py.reference",
+      "sha256": "10a4706c4d10488d762e2c983781ddff2066c1252b8f1ae68fdd2e904c9ca0fe"
+    },
+    "pack_v20.py": {
+      "active": "build_cloud.py",
+      "reference": "references/source-layout/pack_v20.py.reference",
+      "sha256": "545149c3c40eb52e76fcee14a54e9306cc4bc48cb9d2ab58e358156ed0ffe60e"
+    },
+    "pack_v21.py": {
+      "active": "release.py",
+      "reference": "references/source-layout/pack_v21.py.reference",
+      "sha256": "2fedfe1be949ae3138165e25e646a1ec86ee6e36a8a30ef3335d6c7a3d0b5332"
+    },
+    "package.py": {
+      "active": "package.py",
+      "reference": "references/source-layout/package.py.reference",
+      "sha256": "bd5b3ce5350cf50cea707a340518ec746b549ae8d004fa89bdc2aebd7c729153"
+    },
+    "r5_framework.py": {
+      "active": "framework_base.py",
+      "reference": "references/source-layout/r5_framework.py.reference",
+      "sha256": "a7810a40bf94984a1cb732966f140b7752928e608e08e624873d4e1dc8ad8a99"
+    },
+    "readback.py": {
+      "active": "readback.py",
+      "reference": "references/source-layout/readback.py.reference",
+      "sha256": "e83ed3f3be4cde61ec7274599e32901e1585c256a56082b5ed8d558aeef6bb73"
+    },
+    "recovery_pack.py": {
+      "active": "recovery_pack.py",
+      "reference": "references/source-layout/recovery_pack.py.reference",
+      "sha256": "e30684d804239688e2332c966e32c87ec8e12d0fa8a7760f2da5015a64b0501d"
+    },
+    "sign.py": {
+      "active": "sign.py",
+      "reference": "references/source-layout/sign.py.reference",
+      "sha256": "5020ce3c9022351d448dd757a1edaec96f27bfd78e26f96938ed5a7f8c6ca8c9"
+    },
+    "skyward_cn_v19.py": {
+      "active": "recovery_cn.py",
+      "reference": "references/source-layout/skyward_cn_v19.py.reference",
+      "sha256": "ee96ec9c1cc5020c443c9a71f36e17796546d44fda32ad87c896c8e9970f5810"
+    },
+    "skyward_v14.py": {
+      "active": "recovery_verified.py",
+      "reference": "references/source-layout/skyward_v14.py.reference",
+      "sha256": "45bcf398f9076c36d1ca3ed57bfa9ba4f8c75e7515718a4c5e5c56c144139fb7"
+    },
+    "skyward_v15.py": {
+      "active": "recovery_framework.py",
+      "reference": "references/source-layout/skyward_v15.py.reference",
+      "sha256": "3370b2e2c8e9eaccab452bfff0b95231b59b6f7914adaa4fa7904fb827345f76"
+    },
+    "skyward_v16.py": {
+      "active": "recovery_display.py",
+      "reference": "references/source-layout/skyward_v16.py.reference",
+      "sha256": "aaa9202c8f992c838781712074c55c848bb8f47e6cfca6bbf4b55e8fa1acd4f8"
+    },
+    "skyward_v17.py": {
+      "active": "recovery_apps.py",
+      "reference": "references/source-layout/skyward_v17.py.reference",
+      "sha256": "495c155126c551f3108a573ad6375e86adc952462152378f7d429ee4b21468ae"
+    },
+    "skyward_v18.py": {
+      "active": "recovery_sensors.py",
+      "reference": "references/source-layout/skyward_v18.py.reference",
+      "sha256": "db30e0fbd3c773d0993f7d8b780c2821f704a075d6f359af22a62714801bf2e4"
+    },
+    "skyward_v19.py": {
+      "active": "recovery_ports.py",
+      "reference": "references/source-layout/skyward_v19.py.reference",
+      "sha256": "b4afddea111b05a3d217921e88a01871913c10ace5da8e183706edad06475541"
+    },
+    "skyward_v20.py": {
+      "active": "recovery_cloud.py",
+      "reference": "references/source-layout/skyward_v20.py.reference",
+      "sha256": "e89b3f4c6f8ca78eae7c0c1cb0c5da1e9cae5acc5a099feada600fc8e708c99f"
+    },
+    "skyward_v5.py": {
+      "active": "recovery_layout.py",
+      "reference": "references/source-layout/skyward_v5.py.reference",
+      "sha256": "2fb188e2c5dd713e7672c34cda322ef0c82a01175f93792c52340e18f8020759"
+    },
+    "skyward_v7.py": {
+      "active": "recovery_capacity.py",
+      "reference": "references/source-layout/skyward_v7.py.reference",
+      "sha256": "db862b237e312376a672df40ff226598b3e3ec11ee48ec9158260c4edcbacc79"
+    },
+    "superimg.py": {
+      "active": "superimg.py",
+      "reference": "references/source-layout/superimg.py.reference",
+      "sha256": "08ad55f38b1b30ea8acedd288f09745c3324f8c2c90abfb46c846cece99cef83"
+    },
+    "test_fod.py": {
+      "active": "test_fod.py",
+      "reference": "references/source-layout/test_fod.py.reference",
+      "sha256": "ecaf262a7c4feae087446cde7f15de2caf16fc760100acb9b96e60120aa6cc07"
+    },
+    "tests/AppFixesCheck.java": {
+      "active": "tests/AppFixesCheck.java",
+      "reference": "references/source-layout/tests/AppFixesCheck.java.reference",
+      "sha256": "dc2c92e5ba16e29a4b159d3c56b3c1c0c03f503b078d8b5f9e62867a4dfcd200"
+    },
+    "tests/AutoHookShapeCheck.java": {
+      "active": "tests/AutoHookShapeCheck.java",
+      "reference": "references/source-layout/tests/AutoHookShapeCheck.java.reference",
+      "sha256": "da8c70c291e185fa84acdc6f2cd3bd86317b7f0e964c17706e9d2e91cf806883"
+    },
+    "tests/ChargeChecks.java": {
+      "active": "tests/ChargeChecks.java",
+      "reference": "references/source-layout/tests/ChargeChecks.java.reference",
+      "sha256": "1a380e246dedef6783bacda20dea7edc94429c4bace4152284b6754dc30fc1b9"
+    },
+    "tests/CloudPropertiesCheck.java": {
+      "active": "tests/CloudPropertiesCheck.java",
+      "reference": "references/source-layout/tests/CloudPropertiesCheck.java.reference",
+      "sha256": "4152adf0392546168904922ea3559aa5670dd7a048cebb845606ed80655e2e1b"
+    },
+    "tests/CloudRestoreCheck.java": {
+      "active": "tests/CloudRestoreCheck.java",
+      "reference": "references/source-layout/tests/CloudRestoreCheck.java.reference",
+      "sha256": "4fb937c41123ffa87adf630604fb61c6853c6a78d396bb7db210b8ef8d22f364"
+    },
+    "tests/FodChecks.java": {
+      "active": "tests/FodChecks.java",
+      "reference": "references/source-layout/tests/FodChecks.java.reference",
+      "sha256": "3a241f9c96e58f5af5129415dc8006d46869fc63b7a11f149c2cb6aae4f21a2a"
+    },
+    "tests/FodRuntimeCheck.java": {
+      "active": "tests/FodRuntimeCheck.java",
+      "reference": "references/source-layout/tests/FodRuntimeCheck.java.reference",
+      "sha256": "deb081c8770f09c5c97c4091a9bdda2d45623d72069eec993b086317b92169bd"
+    },
+    "tests/FrameworkBundleCheck.java": {
+      "active": "tests/FrameworkBundleCheck.java",
+      "reference": "references/source-layout/tests/FrameworkBundleCheck.java.reference",
+      "sha256": "50cb6061091f0b324dc1c93c4adba9eb3acd2c8d2f5c77de0f721e04c806d52b"
+    },
+    "tests/FrameworkRuntimeCheck.java": {
+      "active": "tests/FrameworkRuntimeCheck.java",
+      "reference": "references/source-layout/tests/FrameworkRuntimeCheck.java.reference",
+      "sha256": "3c07164954a9c3144a9a15e0b31767bfad9ad8ae3e6d7619584cb3245b7ebb48"
+    },
+    "tests/HapticsCheck.java": {
+      "active": "tests/HapticsCheck.java",
+      "reference": "references/source-layout/tests/HapticsCheck.java.reference",
+      "sha256": "f7683f8590c3463e9f35f6441573011d8bb061be173303c4a79cf502ed1bf1fb"
+    },
+    "tests/IRRuntimeCheck.java": {
+      "active": "tests/IRRuntimeCheck.java",
+      "reference": "references/source-layout/tests/IRRuntimeCheck.java.reference",
+      "sha256": "e49cff98ba7fded449436e6eaffe2bb8128f4550a8b9e4d02e9d1167b2778597"
+    },
+    "tests/IndicatorRuntimeCheck.java": {
+      "active": "tests/IndicatorRuntimeCheck.java",
+      "reference": "references/source-layout/tests/IndicatorRuntimeCheck.java.reference",
+      "sha256": "5abcab383a9592fd1abe431b372770a60cf16d8f844d9e9bb03081f1b978c79a"
+    },
+    "tests/IndicatorV16Check.java": {
+      "active": "tests/IndicatorLayoutCheck.java",
+      "reference": "references/source-layout/tests/IndicatorV16Check.java.reference",
+      "sha256": "e651bd933a9bdca3983d8f42b33d378c1d55c5ee488988b204bdd7387f54c86d"
+    },
+    "tests/MotionChecks.java": {
+      "active": "tests/MotionChecks.java",
+      "reference": "references/source-layout/tests/MotionChecks.java.reference",
+      "sha256": "e6b10018dbcf34ea1aeabd617ed49cef4f6a3dd09fae9db49190227dbdfb3fd9"
+    },
+    "tests/NativeHardwareCheck.java": {
+      "active": "tests/NativeHardwareCheck.java",
+      "reference": "references/source-layout/tests/NativeHardwareCheck.java.reference",
+      "sha256": "6f816915fea147aeca05aadbd17575d8b36127dd776e8f4b8a144921392fcaa7"
+    },
+    "tests/PanelChecks.java": {
+      "active": "tests/PanelChecks.java",
+      "reference": "references/source-layout/tests/PanelChecks.java.reference",
+      "sha256": "cbdb1a48ba123f8034217c1c637a154774b8dd0d5ead5bf2b76f81b9468ec2bf"
+    },
+    "tests/PanelRoutingCheck.java": {
+      "active": "tests/PanelRoutingCheck.java",
+      "reference": "references/source-layout/tests/PanelRoutingCheck.java.reference",
+      "sha256": "e6858fbf0a23d22818a3c895e78033db724adef439678663d5ff6f10d75db73c"
+    },
+    "tests/PanelV16Checks.java": {
+      "active": "tests/PanelProfileChecks.java",
+      "reference": "references/source-layout/tests/PanelV16Checks.java.reference",
+      "sha256": "7d2205e46f571e6de4d4df625472f5213d43f4c4d02d7c96785be03c90dc712b"
+    },
+    "tests/ParkedAppsCheck.java": {
+      "active": "tests/ParkedAppsCheck.java",
+      "reference": "references/source-layout/tests/ParkedAppsCheck.java.reference",
+      "sha256": "709733fa476b83c0f94fe34616c991ee86214293e1cfe38cc784e112e36c4eaa"
+    },
+    "tests/PermissionOverlayCheck.java": {
+      "active": "tests/PermissionOverlayCheck.java",
+      "reference": "references/source-layout/tests/PermissionOverlayCheck.java.reference",
+      "sha256": "5214d504a29d48287ae40d426e5fa047c3e73c1833dbca0d9711ab1d46f2dffc"
+    },
+    "tests/PhoneRowsCheck.java": {
+      "active": "tests/PhoneRowsCheck.java",
+      "reference": "references/source-layout/tests/PhoneRowsCheck.java.reference",
+      "sha256": "182898958d849e2288df04d5a7a4f4a2338efe2d1d60bf860514117aa39cf71f"
+    },
+    "tests/PhotosClusterCheck.java": {
+      "active": "tests/PhotosClusterCheck.java",
+      "reference": "references/source-layout/tests/PhotosClusterCheck.java.reference",
+      "sha256": "b8bc9b7e484088d9b587b4c151501453dbf130194cf963cee3637c123498e6a4"
+    },
+    "tests/PhotosEarlyApplication.java": {
+      "active": "tests/PhotosEarlyApplication.java",
+      "reference": "references/source-layout/tests/PhotosEarlyApplication.java.reference",
+      "sha256": "4801f2d47cd745f1027159cf9f48f6cdd9fbd4b0ad09f0eded0bdbd5141992b2"
+    },
+    "tests/PhotosEarlyCheck.java": {
+      "active": "tests/PhotosEarlyCheck.java",
+      "reference": "references/source-layout/tests/PhotosEarlyCheck.java.reference",
+      "sha256": "d7eb9d8e579420fa2f32e03e3a8ef95fe164a917787d4ff8fc058b8444c4f066"
+    },
+    "tests/ProbeMain.java": {
+      "active": "tests/ProbeMain.java",
+      "reference": "references/source-layout/tests/ProbeMain.java.reference",
+      "sha256": "c872aaef3d5b9c8af644a3ed11254cc6bfaafa743ca637f3f407f2f940cd85ef"
+    },
+    "tests/SensorFrameworkCheck.java": {
+      "active": "tests/SensorFrameworkCheck.java",
+      "reference": "references/source-layout/tests/SensorFrameworkCheck.java.reference",
+      "sha256": "ce3ec7243fd423cfefe57ce766abdd1cb3c88b03b7a94a4a8f6f7b263274e6ed"
+    },
+    "tests/SensorInventoryCheck.java": {
+      "active": "tests/SensorInventoryCheck.java",
+      "reference": "references/source-layout/tests/SensorInventoryCheck.java.reference",
+      "sha256": "65fda550443e31c960cd19f0f66944b3f7a84b9e6f6d83a804a05024ecbfc758"
+    },
+    "tests/SensorRuntimeCheck.java": {
+      "active": "tests/SensorRuntimeCheck.java",
+      "reference": "references/source-layout/tests/SensorRuntimeCheck.java.reference",
+      "sha256": "f5418b218aa649d716738a4a7c31c1254346e2d6390922a920ffb8f7ad98f86a"
+    },
+    "tests/SensorsCheck.java": {
+      "active": "tests/SensorsCheck.java",
+      "reference": "references/source-layout/tests/SensorsCheck.java.reference",
+      "sha256": "23a73d58984f30a0f20eeb77ff04235220859ee878106ab2c9f38c19c59c5026"
+    },
+    "tests/SettingsUiCheck.java": {
+      "active": "tests/SettingsUiCheck.java",
+      "reference": "references/source-layout/tests/SettingsUiCheck.java.reference",
+      "sha256": "d83222cb73795ba9e0550e4537c53c9c4336489788e0c6f6105ab616de330ad2"
+    },
+    "tests/test_camera.py": {
+      "active": "tests/test_camera.py",
+      "reference": "references/source-layout/tests/test_camera.py.reference",
+      "sha256": "3321f942884264805d1aa09596995a887adf8444ccb5985b8ee563eaee21351e"
+    },
+    "tests/test_cn.py": {
+      "active": "tests/test_cn.py",
+      "reference": "references/source-layout/tests/test_cn.py.reference",
+      "sha256": "8a7c509815c92742ddfe06834ed77c88e51c6885fcf19dcc1c26afb2f1cb8603"
+    },
+    "tests/test_cn_v19.py": {
+      "active": "tests/test_cn_ports.py",
+      "reference": "references/source-layout/tests/test_cn_v19.py.reference",
+      "sha256": "44baab2f39646cd4473dff4d83fa9ed11f63a8758b21fc80d67247a8fd512828"
+    },
+    "tests/test_fixed_global.py": {
+      "active": "tests/test_fixed_global.py",
+      "reference": "references/source-layout/tests/test_fixed_global.py.reference",
+      "sha256": "78f7bfbf52d9f5f4e884330fd86c76bfc226d4b263873af87bfad49de17661ce"
+    },
+    "tests/test_fod.py": {
+      "active": "tests/test_fod.py",
+      "reference": "references/source-layout/tests/test_fod.py.reference",
+      "sha256": "61b62d7c50f9dc8f588a4647389228577b38ac2c0c7e2e8afa994ee6f1970e72"
+    },
+    "tests/test_global.py": {
+      "active": "tests/test_global.py",
+      "reference": "references/source-layout/tests/test_global.py.reference",
+      "sha256": "4b78c0cba23720867ff11c0b0e7f318e3bb4da0493fb840778e5eeae16e61f26"
+    },
+    "tests/test_haptics.py": {
+      "active": "tests/test_haptics.py",
+      "reference": "references/source-layout/tests/test_haptics.py.reference",
+      "sha256": "21b7b2a1c24ee8d52da52acba04bdce3d17f66b322025bc4b176f1e967835856"
+    },
+    "tests/test_idle_check.py": {
+      "active": "tests/test_idle_check.py",
+      "reference": "references/source-layout/tests/test_idle_check.py.reference",
+      "sha256": "16fa3f549201b63e5af5426eb27a5150f3f6387681afcd67d5b9f7b9eebd3fd9"
+    },
+    "tests/test_images.py": {
+      "active": "tests/test_images.py",
+      "reference": "references/source-layout/tests/test_images.py.reference",
+      "sha256": "6984fe6e8f49fc21bd2b2b5dda64bc59f221544487d66b6cbb0f80da82b9f41c"
+    },
+    "tests/test_install.py": {
+      "active": "tests/test_install.py",
+      "reference": "references/source-layout/tests/test_install.py.reference",
+      "sha256": "3c249aaf05c9757fe1b62b040c308dde03eb816bc8585ed821cc7f7d22daf1ce"
+    },
+    "tests/test_panel.py": {
+      "active": "tests/test_panel.py",
+      "reference": "references/source-layout/tests/test_panel.py.reference",
+      "sha256": "70eb6eb8e0411e26a29cb77fe8d6a3ce2b3440562557e11c7f65b1afa82aa0f2"
+    },
+    "tests/test_r4.py": {
+      "active": "tests/test_device_adaptations.py",
+      "reference": "references/source-layout/tests/test_r4.py.reference",
+      "sha256": "e33b4fb869c936331cf5f2f3eb442b6c4d520aac2d121c0a15b1daa9dc9b3e74"
+    },
+    "tests/test_r5.py": {
+      "active": "tests/test_native_compatibility.py",
+      "reference": "references/source-layout/tests/test_r5.py.reference",
+      "sha256": "77940bb9e896f78f4e8fc5f50927c20435eda9ff7981dab79b954395acec3fa2"
+    },
+    "tests/test_readback.py": {
+      "active": "tests/test_readback.py",
+      "reference": "references/source-layout/tests/test_readback.py.reference",
+      "sha256": "b80c0cd2ba3a8fc1d5061b8ec0a07cfd53a848b533c73658671c4979f4fa233a"
+    },
+    "tests/test_recovery_pack.py": {
+      "active": "tests/test_recovery_pack.py",
+      "reference": "references/source-layout/tests/test_recovery_pack.py.reference",
+      "sha256": "8ef36cbc1c612911fddcf4dcec6a3d657460a54b238c3bd7ffe59aab6421671d"
+    },
+    "tests/test_skyward_v5.py": {
+      "active": "tests/test_recovery_layout.py",
+      "reference": "references/source-layout/tests/test_skyward_v5.py.reference",
+      "sha256": "b79127dda76ce19462219a461069b88dd8ff37019b7e712fe1b8f41e2fdac3f3"
+    },
+    "tests/test_v14.py": {
+      "active": "tests/test_recovery_verified.py",
+      "reference": "references/source-layout/tests/test_v14.py.reference",
+      "sha256": "a1f5f190db2bd11a86c9d96182796a0e310bea77dc4aab6817ba5439fd76a410"
+    },
+    "tests/test_v15.py": {
+      "active": "tests/test_recovery_framework.py",
+      "reference": "references/source-layout/tests/test_v15.py.reference",
+      "sha256": "164b0645f692dbb777ae4f9be754d9bff7150ea1999a131149a27178d172e28d"
+    },
+    "tests/test_v16.py": {
+      "active": "tests/test_display_integration.py",
+      "reference": "references/source-layout/tests/test_v16.py.reference",
+      "sha256": "8cecdb70184ab2c8f343a024e42836e5a9668335d4167bfd4d09141f74beddc0"
+    },
+    "tests/test_v17.py": {
+      "active": "tests/test_app_integration.py",
+      "reference": "references/source-layout/tests/test_v17.py.reference",
+      "sha256": "58e50e52dbf397aef70a140d15c6813c3818e1e4ad5b5f3c701a8be3bdb4304a"
+    },
+    "tests/test_v18.py": {
+      "active": "tests/test_sensor_integration.py",
+      "reference": "references/source-layout/tests/test_v18.py.reference",
+      "sha256": "e5cf6a353d30aa884c7b447a788e6a8aab5e881426fe975b3aada4384e1162af"
+    },
+    "tests/test_v19.py": {
+      "active": "tests/test_ports.py",
+      "reference": "references/source-layout/tests/test_v19.py.reference",
+      "sha256": "6a1e29b0ff7f397280fb44678a648d978404b53743a3caa1197c9484fa9683ed"
+    },
+    "tests/test_v20.py": {
+      "active": "tests/test_cloud_integration.py",
+      "reference": "references/source-layout/tests/test_v20.py.reference",
+      "sha256": "50447032c4e5e523a317d7ec6b7b3d60cbb8ffd70b5d682b5c1aa02e2d37961e"
+    },
+    "tests/test_v21_bootanimation.py": {
+      "active": "tests/test_bootanimation.py",
+      "reference": "references/source-layout/tests/test_v21_bootanimation.py.reference",
+      "sha256": "f6dd608edf8982e6ce8b1b60e040f61be852224edea01abe8529bdccd2d0fa7c"
+    },
+    "tests/test_v21_hardware.py": {
+      "active": "tests/test_native_hardware.py",
+      "reference": "references/source-layout/tests/test_v21_hardware.py.reference",
+      "sha256": "bf59ae02e470e3e93feca9e404aa30eba335fa973aa83f254021bca2b415bdb2"
+    },
+    "tests/test_v21_package.py": {
+      "active": "tests/test_release.py",
+      "reference": "references/source-layout/tests/test_v21_package.py.reference",
+      "sha256": "6fc282c2a033a752450be0bc87961d30c58bfabeb98fc9bfb4d0d3fdfaa70f3a"
+    },
+    "trim_global.py": {
+      "active": "trim_global.py",
+      "reference": "references/source-layout/trim_global.py.reference",
+      "sha256": "7fca23ca207d87a16a7d714a1cce1ce0245fd563aa9733f49d5ce7c04d5f1af1"
+    },
+    "update-binary.in": {
+      "active": "update-binary.in",
+      "reference": "references/source-layout/update-binary.in.reference",
+      "sha256": "1c5b5095ecd062734a5ede89d2126763b43328b5f262b0380541066308196c50"
+    },
+    "update-binary.recovery.in": {
+      "active": "update-binary.recovery.in",
+      "reference": "references/source-layout/update-binary.recovery.in.reference",
+      "sha256": "7c98c1eeebfc76b6a1262dc935f22b327d2cb5b6dd4a70c1d5b4c3eae08ee51b"
+    },
+    "update-binary.skyward.in": {
+      "active": "update-binary.skyward.in",
+      "reference": "references/source-layout/update-binary.skyward.in.reference",
+      "sha256": "096c71615cb37ae73b2af15225d41804810d8e815a2dc3ac0ea17322d336a0e0"
+    },
+    "update-binary.v14.in": {
+      "active": "update-binary.verified.in",
+      "reference": "references/source-layout/update-binary.v14.in.reference",
+      "sha256": "a929afad01835816292b9ce6587b04bec6bcc335abb05f946bfe461e3254f1b0"
+    },
+    "update.py": {
+      "active": "update.py",
+      "reference": "references/source-layout/update.py.reference",
+      "sha256": "173ec154ce11d6c684db980baee239d4c827a84f11a4b37b5300ec0c3ba6ad9b"
+    },
+    "v14_system.py": {
+      "active": "system_base.py",
+      "reference": "references/source-layout/v14_system.py.reference",
+      "sha256": "95d1861ff9cac5d5c9d6df6348e539a30a10286a645d164a14e46af51a877fa6"
+    },
+    "v14_tools.sh": {
+      "active": "tools.sh",
+      "reference": "references/source-layout/v14_tools.sh.reference",
+      "sha256": "87695d0a2e982120a0a97efc72de3d12e31facb9b8b6adcdff28f24f74e15b62"
+    },
+    "v16_framework.py": {
+      "active": "framework_display.py",
+      "reference": "references/source-layout/v16_framework.py.reference",
+      "sha256": "38e7d4ce6233061488d2487e992864597fe14b2cdbf203fba26e89fa75faea9e"
+    },
+    "v16_packfs.py": {
+      "active": "pack_filesystem.py",
+      "reference": "references/source-layout/v16_packfs.py.reference",
+      "sha256": "218f110c22cbfaf64d26537f3abd33681038c7ef9df3a842ddadc2fde19d343a"
+    },
+    "v16_probe.sh": {
+      "active": "probe_display.sh",
+      "reference": "references/source-layout/v16_probe.sh.reference",
+      "sha256": "77e4809ed79b3ae3d43091de38c2de1fca75aa98150f4a7248c8776155873967"
+    },
+    "v16_system.py": {
+      "active": "system_display.py",
+      "reference": "references/source-layout/v16_system.py.reference",
+      "sha256": "e66942c51d514bd9f8bdd209f640d3c75fff200298889486635561e770a2595b"
+    },
+    "v17_framework.py": {
+      "active": "framework_apps.py",
+      "reference": "references/source-layout/v17_framework.py.reference",
+      "sha256": "430b5f5fd5760e43d9bf650b144af75105a5c474d114da5d87f5e4d8b4b48306"
+    },
+    "v17_probe.sh": {
+      "active": "probe_apps.sh",
+      "reference": "references/source-layout/v17_probe.sh.reference",
+      "sha256": "7858b677eb9123a07c2ec0ebbe2c3c3ea85c5084523d8e06390cbc5dbdc808f8"
+    },
+    "v17_system.py": {
+      "active": "system_apps.py",
+      "reference": "references/source-layout/v17_system.py.reference",
+      "sha256": "389bf5fee793c253d52567876e6bf5e6b792726fa89d70c0aa0e726251803e88"
+    },
+    "v18_config.py": {
+      "active": "sensor_config.py",
+      "reference": "references/source-layout/v18_config.py.reference",
+      "sha256": "17f168eab7b00a3965510d69e225ce1337adf3c79ac598712c2c279b70a5c1cd"
+    },
+    "v18_framework.py": {
+      "active": "framework_sensors.py",
+      "reference": "references/source-layout/v18_framework.py.reference",
+      "sha256": "086ef5e4d6d0843337bca263345998164f1de414546d84070d6b372f9118c4c1"
+    },
+    "v18_probe.sh": {
+      "active": "probe_sensors.sh",
+      "reference": "references/source-layout/v18_probe.sh.reference",
+      "sha256": "a1e79bb5e90c7d1b17675cc385ecf9b4af3ffa84b182fbeec0a3fb9c93ebfd1e"
+    },
+    "v18_system.py": {
+      "active": "system_sensors.py",
+      "reference": "references/source-layout/v18_system.py.reference",
+      "sha256": "e7aa25bb925b239972b3c165230f44bd452d8965503284071b1c12bc5fd6724c"
+    },
+    "v19_auto.py": {
+      "active": "android_auto.py",
+      "reference": "references/source-layout/v19_auto.py.reference",
+      "sha256": "0dfd810ad3d6fcb0374c4cbb1b2c357323f9943838bd3b695f4b0e3a5c05419d"
+    },
+    "v19_cn_framework.py": {
+      "active": "framework_cn.py",
+      "reference": "references/source-layout/v19_cn_framework.py.reference",
+      "sha256": "549a87f3d754839a484216fdd9321e2d8a44d7ccb7a8797e8f1ff02d0965e363"
+    },
+    "v19_cn_gms.py": {
+      "active": "cn_gms.py",
+      "reference": "references/source-layout/v19_cn_gms.py.reference",
+      "sha256": "1690d2320669faf0a70669cd40db709042585cb31f2e2d62f728340a93071908"
+    },
+    "v19_cn_sign.py": {
+      "active": "sign_cn.py",
+      "reference": "references/source-layout/v19_cn_sign.py.reference",
+      "sha256": "d56d6c27ab176a66102dd6a71765f8a3ee39f839ebc87d59fc99ab4e65fbdbb4"
+    },
+    "v19_cn_system.py": {
+      "active": "system_cn.py",
+      "reference": "references/source-layout/v19_cn_system.py.reference",
+      "sha256": "abf76aa8042898d27cba1e0c3a0e304042dd54496fd312fa0a4f9ed5e91b09d0"
+    },
+    "v19_framework.py": {
+      "active": "framework_ports.py",
+      "reference": "references/source-layout/v19_framework.py.reference",
+      "sha256": "0ef83a0b6e13bfe200579877f638553b7005b33a4912078c5dd15e6ee0b60944"
+    },
+    "v19_probe.sh": {
+      "active": "probe_ports.sh",
+      "reference": "references/source-layout/v19_probe.sh.reference",
+      "sha256": "d4b361ef7109ab2e24f39bb7212600d85bc28927be9faa881900ce5300cb1af1"
+    },
+    "v19_remote.py": {
+      "active": "ir_remote.py",
+      "reference": "references/source-layout/v19_remote.py.reference",
+      "sha256": "2b45479cf5af90ef1ad095c05a4399dc1cf13b0011a2e35cd8ef4581208100ee"
+    },
+    "v19_system.py": {
+      "active": "system_ports.py",
+      "reference": "references/source-layout/v19_system.py.reference",
+      "sha256": "a01441371f57d24387bf4a9a0f0cbe8e50cfc69909dddc55e98a6d574190a4d8"
+    },
+    "v20_framework.py": {
+      "active": "framework_cloud.py",
+      "reference": "references/source-layout/v20_framework.py.reference",
+      "sha256": "d2ca6bfbb82bcd228fa24f6db22fa1c391a04f7a75052f67acc435731e876619"
+    },
+    "v20_permissions.py": {
+      "active": "permission_overlay.py",
+      "reference": "references/source-layout/v20_permissions.py.reference",
+      "sha256": "aede15c0dac4ba03f988838d547b0cd7e7b7d73524d53fcfe0b5418e3f30bb7c"
+    },
+    "v20_photos.py": {
+      "active": "photos.py",
+      "reference": "references/source-layout/v20_photos.py.reference",
+      "sha256": "111796f2e42bcea4e515f904767f75b4433361c49d1d6a282cb6d7998a109c47"
+    },
+    "v20_probe.sh": {
+      "active": "probe_cloud.sh",
+      "reference": "references/source-layout/v20_probe.sh.reference",
+      "sha256": "1ec3cfb6b9b6578bbc5918d82f0b5ffde7665e8a58dd0d813b00bc7fd2e52c18"
+    },
+    "v20_system.py": {
+      "active": "system_cloud.py",
+      "reference": "references/source-layout/v20_system.py.reference",
+      "sha256": "6fd1af4acc97a990bda663d9ce73b5cce3b8d1d03b4e971ab804e30a7238578d"
+    },
+    "v20_verify.py": {
+      "active": "verify_cloud.py",
+      "reference": "references/source-layout/v20_verify.py.reference",
+      "sha256": "fa0571c3eeed8351f37595e1f6c119259a79d62633842f96b09fcb139406e75c"
+    },
+    "v21_bootanimation.py": {
+      "active": "bootanimation.py",
+      "reference": "references/source-layout/v21_bootanimation.py.reference",
+      "sha256": "2442b09fe85ea12e337e009b930769cbb6f2533367c3c65a536aaec8f4480989"
+    },
+    "v21_framework.py": {
+      "active": "framework_native.py",
+      "reference": "references/source-layout/v21_framework.py.reference",
+      "sha256": "0fcf695c7cca055524a3a8a21cbe90310bb637e6a89ca95cc467ec2cc19770e4"
+    },
+    "v21_hardware_audit.py": {
+      "active": "hardware_audit.py",
+      "reference": "references/source-layout/v21_hardware_audit.py.reference",
+      "sha256": "132018075b060f8ee9b2cbbc064aa46adde8929ad5f1dcce2b5f5cf6fa780e6d"
+    },
+    "v21_probe.sh": {
+      "active": "probe.sh",
+      "reference": "references/source-layout/v21_probe.sh.reference",
+      "sha256": "e1ac8519a5e1ea85057b8f9ba4de6c20569414690ca6e53b11b3683d830bb7cc"
+    },
+    "v21_verify.py": {
+      "active": "verify_native.py",
+      "reference": "references/source-layout/v21_verify.py.reference",
+      "sha256": "5d6593eecd58ae81f0b84cf82b634f85766e1c5fa4fbca624e6d08d61b50f690"
+    },
+    "verify_build.py": {
+      "active": "verify_build.py",
+      "reference": "references/source-layout/verify_build.py.reference",
+      "sha256": "dd548181a9b3ae62e1ec406885258470761f7570663afd9579bda866125a1370"
+    }
+  },
+  "java_units": {
+    "GlobalR4": "GlobalDeviceAdaptations",
+    "IndicatorV16Check": "IndicatorLayoutCheck",
+    "IshtarR5": "IshtarDex",
+    "IshtarV16": "CompatibilityHooks",
+    "IshtarV17": "AppHooks",
+    "IshtarV18": "SensorHooks",
+    "PanelV16Checks": "PanelProfileChecks",
+    "R5Checks": "NativeCompatibilityChecks",
+    "V14Tests": "RecoveryVerifiedTests",
+    "V15Tests": "RecoveryFrameworkTests",
+    "V16Tests": "DisplayIntegrationTests",
+    "V17Tests": "AppIntegrationTests",
+    "V18ReleaseTests": "SensorReleaseTests",
+    "V18Tests": "SensorIntegrationTests",
+    "V19ReleaseTests": "PortReleaseTests",
+    "V19Tests": "PortTests",
+    "V20CNInstallerTests": "CNCloudInstallerTests",
+    "V20InstallerTests": "CloudInstallerTests",
+    "V20Tests": "CloudIntegrationTests",
+    "V21PackageTests": "ReleasePackageTests"
+  },
+  "previous_probe_paths": [
+    "android-auto/AndroidAutoStub.apk.reference",
+    "android-auto/base.apk",
+    "android-auto/permissions.json",
+    "android-auto/permissions.xml",
+    "android-auto/split_config.arm64_v8a.apk",
+    "android-auto/split_config.en.apk",
+    "android-auto/split_config.xxxhdpi.apk",
+    "android-auto/verified.json",
+    "build/framework.jar",
+    "build/hooks.tsv",
+    "build/oplus-services.jar",
+    "build/services.jar",
+    "build/source-sha256.json",
+    "build/telephony-common.jar",
+    "build/verified.json",
+    "permission-overlay/GooglePermissionController.apk",
+    "permission-overlay/IshtarPermissionControllerOverlay.apk",
+    "permission-overlay/overlayable.txt",
+    "permission-overlay/verified.json",
+    "photos/PixelMask-MIT.txt",
+    "photos/base.apk",
+    "photos/lib/arm64/libandroidx.graphics.path.so",
+    "photos/lib/arm64/libcamerax_image_processing_util_jni.so",
+    "photos/lib/arm64/libdatastore_shared_counter.so",
+    "photos/lib/arm64/libfilterframework_jni.so",
+    "photos/lib/arm64/libgraphics-core.so",
+    "photos/lib/arm64/libmedia3EffectJNI.so",
+    "photos/lib/arm64/libnative.so",
+    "photos/lib/arm64/libnative_crash_handler_jni.so",
+    "photos/lib/arm64/liboliveoil.so",
+    "photos/lib/arm64/libsqlite3x.so",
+    "photos/split_config.arm64_v8a.apk",
+    "photos/split_config.en.apk",
+    "photos/split_config.xxxhdpi.apk",
+    "photos/verified.json",
+    "probe/boot.jar",
+    "probe/boot/classes.dex",
+    "probe/classes.dex",
+    "probe/inventory.json",
+    "probe/permission-day.png",
+    "probe/permission-idmap.txt",
+    "probe/permission-night.png",
+    "probe/run.sh",
+    "remote/ConsumerIRApp.apk",
+    "remote/ir-api.tsv",
+    "remote/lib/arm64/libimage_processing_util_jni.so",
+    "remote/lib/arm64/libimagepipeline.so",
+    "remote/lib/arm64/libkksdk.so",
+    "remote/lib/arm64/libluajava.so",
+    "remote/verified.json"
+  ],
+  "renames": {
+    "CN_V19.md": "docs/releases/CN_V19.md",
+    "FINGERPRINT_R7.md": "docs/releases/FINGERPRINT_R7.md",
+    "V14.md": "docs/releases/V14.md",
+    "V15.md": "docs/releases/V15.md",
+    "V16.md": "docs/releases/V16.md",
+    "V17.md": "docs/releases/V17.md",
+    "V18.md": "docs/releases/V18.md",
+    "V19.md": "docs/releases/V19.md",
+    "V20.md": "docs/releases/V20.md",
+    "V21_CONNECTIONS.md": "CONNECTIONS.md",
+    "cn-v19-inputs.json": "cn-inputs.json",
+    "pack_cn_v19.py": "build_cn.py",
+    "pack_v17.py": "build_apps.py",
+    "pack_v18.py": "build_sensors.py",
+    "pack_v19.py": "build_ports.py",
+    "pack_v20.py": "build_cloud.py",
+    "pack_v21.py": "release.py",
+    "r5_framework.py": "framework_base.py",
+    "skyward_cn_v19.py": "recovery_cn.py",
+    "skyward_v14.py": "recovery_verified.py",
+    "skyward_v15.py": "recovery_framework.py",
+    "skyward_v16.py": "recovery_display.py",
+    "skyward_v17.py": "recovery_apps.py",
+    "skyward_v18.py": "recovery_sensors.py",
+    "skyward_v19.py": "recovery_ports.py",
+    "skyward_v20.py": "recovery_cloud.py",
+    "skyward_v5.py": "recovery_layout.py",
+    "skyward_v7.py": "recovery_capacity.py",
+    "tests/IndicatorV16Check.java": "tests/IndicatorLayoutCheck.java",
+    "tests/PanelV16Checks.java": "tests/PanelProfileChecks.java",
+    "tests/test_cn_v19.py": "tests/test_cn_ports.py",
+    "tests/test_r4.py": "tests/test_device_adaptations.py",
+    "tests/test_r5.py": "tests/test_native_compatibility.py",
+    "tests/test_skyward_v5.py": "tests/test_recovery_layout.py",
+    "tests/test_v14.py": "tests/test_recovery_verified.py",
+    "tests/test_v15.py": "tests/test_recovery_framework.py",
+    "tests/test_v16.py": "tests/test_display_integration.py",
+    "tests/test_v17.py": "tests/test_app_integration.py",
+    "tests/test_v18.py": "tests/test_sensor_integration.py",
+    "tests/test_v19.py": "tests/test_ports.py",
+    "tests/test_v20.py": "tests/test_cloud_integration.py",
+    "tests/test_v21_bootanimation.py": "tests/test_bootanimation.py",
+    "tests/test_v21_hardware.py": "tests/test_native_hardware.py",
+    "tests/test_v21_package.py": "tests/test_release.py",
+    "update-binary.v14.in": "update-binary.verified.in",
+    "v14_system.py": "system_base.py",
+    "v14_tools.sh": "tools.sh",
+    "v16_framework.py": "framework_display.py",
+    "v16_packfs.py": "pack_filesystem.py",
+    "v16_probe.sh": "probe_display.sh",
+    "v16_system.py": "system_display.py",
+    "v17_framework.py": "framework_apps.py",
+    "v17_probe.sh": "probe_apps.sh",
+    "v17_system.py": "system_apps.py",
+    "v18_config.py": "sensor_config.py",
+    "v18_framework.py": "framework_sensors.py",
+    "v18_probe.sh": "probe_sensors.sh",
+    "v18_system.py": "system_sensors.py",
+    "v19_auto.py": "android_auto.py",
+    "v19_cn_framework.py": "framework_cn.py",
+    "v19_cn_gms.py": "cn_gms.py",
+    "v19_cn_sign.py": "sign_cn.py",
+    "v19_cn_system.py": "system_cn.py",
+    "v19_framework.py": "framework_ports.py",
+    "v19_probe.sh": "probe_ports.sh",
+    "v19_remote.py": "ir_remote.py",
+    "v19_system.py": "system_ports.py",
+    "v20_framework.py": "framework_cloud.py",
+    "v20_permissions.py": "permission_overlay.py",
+    "v20_photos.py": "photos.py",
+    "v20_probe.sh": "probe_cloud.sh",
+    "v20_system.py": "system_cloud.py",
+    "v20_verify.py": "verify_cloud.py",
+    "v21_bootanimation.py": "bootanimation.py",
+    "v21_framework.py": "framework_native.py",
+    "v21_hardware_audit.py": "hardware_audit.py",
+    "v21_probe.sh": "probe.sh",
+    "v21_verify.py": "verify_native.py"
+  },
+  "sources": {
+    "IshtarPort.java": "cb1ec212274b3bb12c155926c08dad877e1d67dedbbb7570c7923d620fb6ab26",
+    "assets/android-auto-18.2.664664/README.md": "d9f2cae326454c479dd7acfb438ac5d42aff7a5c957927b8db9f0d2847fc1aa6",
+    "assets/android-auto-18.2.664664/base.apk": "2d6503c1a2bdac1ff30252061ee9e0676cc321d8ebcb9539ef7052f67733eb00",
+    "assets/android-auto-18.2.664664/split_config.arm64_v8a.apk": "77e85d221533169946585cbaaa96486c350e7e0f3260f7d9b4ffc635ba88581f",
+    "assets/android-auto-18.2.664664/split_config.en.apk": "e17ca8b853ee79ff054e1ae15c8765aac2e358522412009b1f830c2d66e1f4b5",
+    "assets/android-auto-18.2.664664/split_config.xxxhdpi.apk": "b0642fb18b8487b8578f3a711eae479fcd3c174c5389d5ad0cdc4893a18daef1",
+    "assets/google-photos-8.4.0.1038368332/base.apk": "c376f7dc0e5ea35f97eddf50d2a605f7fc3eb8ad2f36bf14c0c42517329ebbe5",
+    "assets/google-photos-8.4.0.1038368332/capture.json": "e8e829293ae7c1f47f25c56868e19f82c015db61b3111b2fe9bb9793d1413cb0",
+    "assets/google-photos-8.4.0.1038368332/split_config.arm64_v8a.apk": "d2e3a54cd89d1fab897b255614c2b4074318161bcaafa5dabf590b0ad73a4b0d",
+    "assets/google-photos-8.4.0.1038368332/split_config.en.apk": "ad29de364ba7afe948d010e51e66b8787589131de182721ad8f30a75e5adec89",
+    "assets/google-photos-8.4.0.1038368332/split_config.xxxhdpi.apk": "ed294cb6979498583ed917e9a439840ee0ebb44cd889f9a41c4dec7d77eb190b",
+    "assets/permission-overlay/AndroidManifest.xml": "fc9a832c7a3130e918b01785eaf0b637447174541fe1031d7dff17e54b12b35f",
+    "assets/permission-overlay/res/drawable/ishtar_permission_button.xml": "27ebd39c0d99d5bf6a8f58f72239bc95e068267bdfc02f69c3195303b7df1004",
+    "assets/permission-overlay/res/drawable/ishtar_permission_dialog.xml": "d0771e05094855b2424aa2bab3d46ec526de64f51f556b3ad14b0662cff56eba",
+    "assets/permission-overlay/res/values-night/colors.xml": "a6138fc7ead8e9e1466d714ddae24fc82299b5ef237b600c71a3dd7cdefcbc10",
+    "assets/permission-overlay/res/values/colors.xml": "16955f3e4b1f8c7bee79165feef68e04bd0ee0aee011fcaab2a4268e58bff771",
+    "assets/permission-overlay/res/values/styles.xml": "1fad2b30fe4cdbaffad9d52e221c4e2fcd618dcbc79bb93db7c440c6cf739f2c",
+    "assets/permission-overlay/res/xml/overlays.xml": "97caa7fe740817e19b7ba8354508ef44c11994ba498dd634c11ca76e76197ffc",
+    "build.sh": "f9dd6f078588cceee6036d6644d2576912252f36c3b93351e9c6e4a46a172b62",
+    "builder.py": "d8d6d75bda7985b5d5fcb2d2d5d41664fac061f82c3416d6e3e4a48d67dd341a",
+    "camera_check.py": "2af1668fb80a71a844c034bcf90658210deb68d62289108f0e3e60d195090c8d",
+    "checks.py": "d3198e896a7b96db0429820cc176a98f43744044d477098aebb123ca9491019e",
+    "cn-v19-inputs.json": "007209b603892a9f5ae075fe47295fc3444dd0ffcf3a4769a66943b4d212d3ff",
+    "color.py": "24bfc43a7a2c1daf21d7fce5430f791d0154a4b3c0c97a77e91eb11e5cd89e09",
+    "compile.sh": "5ae81cd08010175295089e35f0bc9bb3922edd72875ef7048f6497a128c543b1",
+    "copy_recovery_zip.py": "2a0f498fcfa7cb900778f728b4348bd78bb8762bcf7d2a08fe3a08701b811550",
+    "framework.py": "ee9f6ee122de29f5df38a017b70cc6fe4f27ffdf83becedf6aaf0923ebff9cb4",
+    "hardware.py": "a33b0b11b7c33621a7b122f35dc86a15bf09ea1535ea453eb9361fec4846a806",
+    "hyper.py": "27a696afe39f596712e323090eea104cdb64796db8d4dd6cdb2e27617eddecf9",
+    "idle_check.py": "bd305cceb10c3dba405a78017229bad47cb272f3dd141e0454daa4737e214ff1",
+    "images.py": "671d93d630c3a9b89cf1c7d8f4fb588092b6c5fcba6f373ecb2863aeee5af8b8",
+    "ishtar_display.py": "768191cb47783a582445a1fac7b05f2df98c40625e264e2f019454adacfa93dd",
+    "ishtar_sensors.json": "a3a8d8d4f6c7e19389c66d2b839dec7eaab10a6e6d3c8009c7d0f21dce257c28",
+    "java_sources.py": "38dd8599bb4f4dab690cdc55d3fa65c22c1d05b97947d2710d5ae6138b2c78a3",
+    "licenses/PixelMask-MIT.txt": "ffeff13b2f419663660d5866b711ca71347b723604edd33d814a01f598c3bf1f",
+    "oplus_clients.py": "fb9d227ebb99b147394309229644e0549e6786ed850dc29959397dfd29fccb15",
+    "pack_cn_v19.py": "f1349c00294b56c9b25d4b25393b743f713a3347e70760400bca063861dfe814",
+    "pack_v17.py": "5fd55b1b457211769cad2e8efacc6514f03d07b885f89b0cb87f6699393c553a",
+    "pack_v18.py": "af5d098578e924279035e65ec7b123afeef4a727c8c8b699635c567e3cf8e830",
+    "pack_v19.py": "10a4706c4d10488d762e2c983781ddff2066c1252b8f1ae68fdd2e904c9ca0fe",
+    "pack_v20.py": "545149c3c40eb52e76fcee14a54e9306cc4bc48cb9d2ab58e358156ed0ffe60e",
+    "pack_v21.py": "2fedfe1be949ae3138165e25e646a1ec86ee6e36a8a30ef3335d6c7a3d0b5332",
+    "package.py": "bd5b3ce5350cf50cea707a340518ec746b549ae8d004fa89bdc2aebd7c729153",
+    "r5_framework.py": "a7810a40bf94984a1cb732966f140b7752928e608e08e624873d4e1dc8ad8a99",
+    "readback.py": "e83ed3f3be4cde61ec7274599e32901e1585c256a56082b5ed8d558aeef6bb73",
+    "recovery_pack.py": "e30684d804239688e2332c966e32c87ec8e12d0fa8a7760f2da5015a64b0501d",
+    "references/standalone-java/FodChecks.java.reference": "72069147d8931ece1767ec9e7cadb3ad46f9e67d4cd1d0fa79432f32605f5c43",
+    "references/standalone-java/IshtarAppFixes.java.reference": "33d9d8399611e9e2d27dccc182113f7059cd1b791eec40155a9f183c5f80ad55",
+    "references/standalone-java/IshtarAutoUnlock.java.reference": "15396caae7afdd0c273cf448d4e0edc51e2835d3f10c37faec7eb9d552af6a0c",
+    "references/standalone-java/IshtarCharge.java.reference": "6bc5b3f1745941e6f308179ee54b46caf2b3593a47a460f6058ea9783961d286",
+    "references/standalone-java/IshtarFodEngine.java.reference": "74e3d9fabab110c146ed4bc79ae7b328f935fc125da43714ad488c2493d40844",
+    "references/standalone-java/IshtarHooks.java.reference": "e050ef6e76a3697b988481a018090f976fa9b667b08fb588f3e383a691b14316",
+    "references/standalone-java/IshtarMotion.java.reference": "176bcf758bcde9aa4abfb0fbc680a1642317c18440ba672b4fea35dc72c6f462",
+    "references/standalone-java/IshtarPanel.java.reference": "599a9b6b746487127399d7c7286e3c336fbd0f282f9f85bee8ea70356d920366",
+    "references/standalone-java/IshtarParkedApps.java.reference": "795d13a752193e674210de336110797bbee441d942afdade8c4c9562f648870a",
+    "references/standalone-java/IshtarPhoneApps.java.reference": "01941795663047a74b5742bbc8dc0354a1a1b355159495d540b74866fdc1f3d7",
+    "references/standalone-java/IshtarR5.java.reference": "1aa01e0bfb3aaf2490ef57edc58df2d116ea213d4ee5e94ad3ca74b941bf7a4d",
+    "references/standalone-java/IshtarScreen.java.reference": "5670f2463999ff1356c71d17c533bc0561b4f404a4a8415b7e4781269821b492",
+    "references/standalone-java/IshtarSensors.java.reference": "5d191548b885ee82e93bbf07ec4f7c54143088427caee6236af93de6cbfeb284",
+    "references/standalone-java/IshtarShake.java.reference": "3e19eea9bb651ca9bd22a1f0e40b482b67fd519ee94d1edcfc110dbfcdec2657",
+    "references/standalone-java/IshtarV16.java.reference": "1bedd9b2f8b7a682f346ed8ecc39ebe9d8e78ef4f055aaaa172979b613bfc81d",
+    "references/standalone-java/IshtarV17.java.reference": "502ea96171c0ae544ee81cf146922a857bb8a454b58eadee425abc378ce15809",
+    "references/standalone-java/IshtarV18.java.reference": "541230447b16329b78a4d74d18e9ec2e4f4abbc966f55e886fef24a1c8fc38b9",
+    "references/standalone-java/PanelHooks.java.reference": "723f976191c247e19c380af9d15d980f4e3f7353d7ae28e7f3f3e879e9b204f4",
+    "references/standalone-java/SensorCallAudit.java.reference": "d90aa91071f59a316a8e6466d6f98056e10aea870c3d46215316ac988f52e8a4",
+    "references/standalone-java/preserved.json": "f89881232bed1c574880c9a0879efebb011a9f1eedbc8ca8e7d19b89d99c31e8",
+    "sign.py": "5020ce3c9022351d448dd757a1edaec96f27bfd78e26f96938ed5a7f8c6ca8c9",
+    "skyward_cn_v19.py": "ee96ec9c1cc5020c443c9a71f36e17796546d44fda32ad87c896c8e9970f5810",
+    "skyward_v14.py": "45bcf398f9076c36d1ca3ed57bfa9ba4f8c75e7515718a4c5e5c56c144139fb7",
+    "skyward_v15.py": "3370b2e2c8e9eaccab452bfff0b95231b59b6f7914adaa4fa7904fb827345f76",
+    "skyward_v16.py": "aaa9202c8f992c838781712074c55c848bb8f47e6cfca6bbf4b55e8fa1acd4f8",
+    "skyward_v17.py": "495c155126c551f3108a573ad6375e86adc952462152378f7d429ee4b21468ae",
+    "skyward_v18.py": "db30e0fbd3c773d0993f7d8b780c2821f704a075d6f359af22a62714801bf2e4",
+    "skyward_v19.py": "b4afddea111b05a3d217921e88a01871913c10ace5da8e183706edad06475541",
+    "skyward_v20.py": "e89b3f4c6f8ca78eae7c0c1cb0c5da1e9cae5acc5a099feada600fc8e708c99f",
+    "skyward_v5.py": "2fb188e2c5dd713e7672c34cda322ef0c82a01175f93792c52340e18f8020759",
+    "skyward_v7.py": "db862b237e312376a672df40ff226598b3e3ec11ee48ec9158260c4edcbacc79",
+    "superimg.py": "08ad55f38b1b30ea8acedd288f09745c3324f8c2c90abfb46c846cece99cef83",
+    "test_fod.py": "ecaf262a7c4feae087446cde7f15de2caf16fc760100acb9b96e60120aa6cc07",
+    "tests/AppFixesCheck.java": "dc2c92e5ba16e29a4b159d3c56b3c1c0c03f503b078d8b5f9e62867a4dfcd200",
+    "tests/AutoHookShapeCheck.java": "da8c70c291e185fa84acdc6f2cd3bd86317b7f0e964c17706e9d2e91cf806883",
+    "tests/ChargeChecks.java": "1a380e246dedef6783bacda20dea7edc94429c4bace4152284b6754dc30fc1b9",
+    "tests/CloudPropertiesCheck.java": "4152adf0392546168904922ea3559aa5670dd7a048cebb845606ed80655e2e1b",
+    "tests/CloudRestoreCheck.java": "4fb937c41123ffa87adf630604fb61c6853c6a78d396bb7db210b8ef8d22f364",
+    "tests/FodChecks.java": "3a241f9c96e58f5af5129415dc8006d46869fc63b7a11f149c2cb6aae4f21a2a",
+    "tests/FodRuntimeCheck.java": "deb081c8770f09c5c97c4091a9bdda2d45623d72069eec993b086317b92169bd",
+    "tests/FrameworkBundleCheck.java": "50cb6061091f0b324dc1c93c4adba9eb3acd2c8d2f5c77de0f721e04c806d52b",
+    "tests/FrameworkRuntimeCheck.java": "3c07164954a9c3144a9a15e0b31767bfad9ad8ae3e6d7619584cb3245b7ebb48",
+    "tests/HapticsCheck.java": "f7683f8590c3463e9f35f6441573011d8bb061be173303c4a79cf502ed1bf1fb",
+    "tests/IRRuntimeCheck.java": "e49cff98ba7fded449436e6eaffe2bb8128f4550a8b9e4d02e9d1167b2778597",
+    "tests/IndicatorRuntimeCheck.java": "5abcab383a9592fd1abe431b372770a60cf16d8f844d9e9bb03081f1b978c79a",
+    "tests/IndicatorV16Check.java": "e651bd933a9bdca3983d8f42b33d378c1d55c5ee488988b204bdd7387f54c86d",
+    "tests/MotionChecks.java": "e6b10018dbcf34ea1aeabd617ed49cef4f6a3dd09fae9db49190227dbdfb3fd9",
+    "tests/NativeHardwareCheck.java": "6f816915fea147aeca05aadbd17575d8b36127dd776e8f4b8a144921392fcaa7",
+    "tests/PanelChecks.java": "cbdb1a48ba123f8034217c1c637a154774b8dd0d5ead5bf2b76f81b9468ec2bf",
+    "tests/PanelRoutingCheck.java": "e6858fbf0a23d22818a3c895e78033db724adef439678663d5ff6f10d75db73c",
+    "tests/PanelV16Checks.java": "7d2205e46f571e6de4d4df625472f5213d43f4c4d02d7c96785be03c90dc712b",
+    "tests/ParkedAppsCheck.java": "709733fa476b83c0f94fe34616c991ee86214293e1cfe38cc784e112e36c4eaa",
+    "tests/PermissionOverlayCheck.java": "5214d504a29d48287ae40d426e5fa047c3e73c1833dbca0d9711ab1d46f2dffc",
+    "tests/PhoneRowsCheck.java": "182898958d849e2288df04d5a7a4f4a2338efe2d1d60bf860514117aa39cf71f",
+    "tests/PhotosClusterCheck.java": "b8bc9b7e484088d9b587b4c151501453dbf130194cf963cee3637c123498e6a4",
+    "tests/PhotosEarlyApplication.java": "4801f2d47cd745f1027159cf9f48f6cdd9fbd4b0ad09f0eded0bdbd5141992b2",
+    "tests/PhotosEarlyCheck.java": "d7eb9d8e579420fa2f32e03e3a8ef95fe164a917787d4ff8fc058b8444c4f066",
+    "tests/ProbeMain.java": "c872aaef3d5b9c8af644a3ed11254cc6bfaafa743ca637f3f407f2f940cd85ef",
+    "tests/SensorFrameworkCheck.java": "ce3ec7243fd423cfefe57ce766abdd1cb3c88b03b7a94a4a8f6f7b263274e6ed",
+    "tests/SensorInventoryCheck.java": "65fda550443e31c960cd19f0f66944b3f7a84b9e6f6d83a804a05024ecbfc758",
+    "tests/SensorRuntimeCheck.java": "f5418b218aa649d716738a4a7c31c1254346e2d6390922a920ffb8f7ad98f86a",
+    "tests/SensorsCheck.java": "23a73d58984f30a0f20eeb77ff04235220859ee878106ab2c9f38c19c59c5026",
+    "tests/SettingsUiCheck.java": "d83222cb73795ba9e0550e4537c53c9c4336489788e0c6f6105ab616de330ad2",
+    "tests/test_camera.py": "3321f942884264805d1aa09596995a887adf8444ccb5985b8ee563eaee21351e",
+    "tests/test_cn.py": "8a7c509815c92742ddfe06834ed77c88e51c6885fcf19dcc1c26afb2f1cb8603",
+    "tests/test_cn_v19.py": "44baab2f39646cd4473dff4d83fa9ed11f63a8758b21fc80d67247a8fd512828",
+    "tests/test_fixed_global.py": "78f7bfbf52d9f5f4e884330fd86c76bfc226d4b263873af87bfad49de17661ce",
+    "tests/test_fod.py": "61b62d7c50f9dc8f588a4647389228577b38ac2c0c7e2e8afa994ee6f1970e72",
+    "tests/test_global.py": "4b78c0cba23720867ff11c0b0e7f318e3bb4da0493fb840778e5eeae16e61f26",
+    "tests/test_haptics.py": "21b7b2a1c24ee8d52da52acba04bdce3d17f66b322025bc4b176f1e967835856",
+    "tests/test_idle_check.py": "16fa3f549201b63e5af5426eb27a5150f3f6387681afcd67d5b9f7b9eebd3fd9",
+    "tests/test_images.py": "6984fe6e8f49fc21bd2b2b5dda64bc59f221544487d66b6cbb0f80da82b9f41c",
+    "tests/test_install.py": "3c249aaf05c9757fe1b62b040c308dde03eb816bc8585ed821cc7f7d22daf1ce",
+    "tests/test_panel.py": "70eb6eb8e0411e26a29cb77fe8d6a3ce2b3440562557e11c7f65b1afa82aa0f2",
+    "tests/test_r4.py": "e33b4fb869c936331cf5f2f3eb442b6c4d520aac2d121c0a15b1daa9dc9b3e74",
+    "tests/test_r5.py": "77940bb9e896f78f4e8fc5f50927c20435eda9ff7981dab79b954395acec3fa2",
+    "tests/test_readback.py": "b80c0cd2ba3a8fc1d5061b8ec0a07cfd53a848b533c73658671c4979f4fa233a",
+    "tests/test_recovery_pack.py": "8ef36cbc1c612911fddcf4dcec6a3d657460a54b238c3bd7ffe59aab6421671d",
+    "tests/test_skyward_v5.py": "b79127dda76ce19462219a461069b88dd8ff37019b7e712fe1b8f41e2fdac3f3",
+    "tests/test_v14.py": "a1f5f190db2bd11a86c9d96182796a0e310bea77dc4aab6817ba5439fd76a410",
+    "tests/test_v15.py": "164b0645f692dbb777ae4f9be754d9bff7150ea1999a131149a27178d172e28d",
+    "tests/test_v16.py": "8cecdb70184ab2c8f343a024e42836e5a9668335d4167bfd4d09141f74beddc0",
+    "tests/test_v17.py": "58e50e52dbf397aef70a140d15c6813c3818e1e4ad5b5f3c701a8be3bdb4304a",
+    "tests/test_v18.py": "e5cf6a353d30aa884c7b447a788e6a8aab5e881426fe975b3aada4384e1162af",
+    "tests/test_v19.py": "6a1e29b0ff7f397280fb44678a648d978404b53743a3caa1197c9484fa9683ed",
+    "tests/test_v20.py": "50447032c4e5e523a317d7ec6b7b3d60cbb8ffd70b5d682b5c1aa02e2d37961e",
+    "tests/test_v21_bootanimation.py": "f6dd608edf8982e6ce8b1b60e040f61be852224edea01abe8529bdccd2d0fa7c",
+    "tests/test_v21_hardware.py": "bf59ae02e470e3e93feca9e404aa30eba335fa973aa83f254021bca2b415bdb2",
+    "tests/test_v21_package.py": "6fc282c2a033a752450be0bc87961d30c58bfabeb98fc9bfb4d0d3fdfaa70f3a",
+    "trim_global.py": "7fca23ca207d87a16a7d714a1cce1ce0245fd563aa9733f49d5ce7c04d5f1af1",
+    "update.py": "173ec154ce11d6c684db980baee239d4c827a84f11a4b37b5300ec0c3ba6ad9b",
+    "v14_system.py": "95d1861ff9cac5d5c9d6df6348e539a30a10286a645d164a14e46af51a877fa6",
+    "v14_tools.sh": "87695d0a2e982120a0a97efc72de3d12e31facb9b8b6adcdff28f24f74e15b62",
+    "v16_framework.py": "38e7d4ce6233061488d2487e992864597fe14b2cdbf203fba26e89fa75faea9e",
+    "v16_packfs.py": "218f110c22cbfaf64d26537f3abd33681038c7ef9df3a842ddadc2fde19d343a",
+    "v16_probe.sh": "77e4809ed79b3ae3d43091de38c2de1fca75aa98150f4a7248c8776155873967",
+    "v16_system.py": "e66942c51d514bd9f8bdd209f640d3c75fff200298889486635561e770a2595b",
+    "v17_framework.py": "430b5f5fd5760e43d9bf650b144af75105a5c474d114da5d87f5e4d8b4b48306",
+    "v17_probe.sh": "7858b677eb9123a07c2ec0ebbe2c3c3ea85c5084523d8e06390cbc5dbdc808f8",
+    "v17_system.py": "389bf5fee793c253d52567876e6bf5e6b792726fa89d70c0aa0e726251803e88",
+    "v18_config.py": "17f168eab7b00a3965510d69e225ce1337adf3c79ac598712c2c279b70a5c1cd",
+    "v18_framework.py": "086ef5e4d6d0843337bca263345998164f1de414546d84070d6b372f9118c4c1",
+    "v18_probe.sh": "a1e79bb5e90c7d1b17675cc385ecf9b4af3ffa84b182fbeec0a3fb9c93ebfd1e",
+    "v18_system.py": "e7aa25bb925b239972b3c165230f44bd452d8965503284071b1c12bc5fd6724c",
+    "v19_auto.py": "0dfd810ad3d6fcb0374c4cbb1b2c357323f9943838bd3b695f4b0e3a5c05419d",
+    "v19_cn_framework.py": "549a87f3d754839a484216fdd9321e2d8a44d7ccb7a8797e8f1ff02d0965e363",
+    "v19_cn_gms.py": "1690d2320669faf0a70669cd40db709042585cb31f2e2d62f728340a93071908",
+    "v19_cn_sign.py": "d56d6c27ab176a66102dd6a71765f8a3ee39f839ebc87d59fc99ab4e65fbdbb4",
+    "v19_cn_system.py": "abf76aa8042898d27cba1e0c3a0e304042dd54496fd312fa0a4f9ed5e91b09d0",
+    "v19_framework.py": "0ef83a0b6e13bfe200579877f638553b7005b33a4912078c5dd15e6ee0b60944",
+    "v19_probe.sh": "d4b361ef7109ab2e24f39bb7212600d85bc28927be9faa881900ce5300cb1af1",
+    "v19_remote.py": "2b45479cf5af90ef1ad095c05a4399dc1cf13b0011a2e35cd8ef4581208100ee",
+    "v19_system.py": "a01441371f57d24387bf4a9a0f0cbe8e50cfc69909dddc55e98a6d574190a4d8",
+    "v20_framework.py": "d2ca6bfbb82bcd228fa24f6db22fa1c391a04f7a75052f67acc435731e876619",
+    "v20_permissions.py": "aede15c0dac4ba03f988838d547b0cd7e7b7d73524d53fcfe0b5418e3f30bb7c",
+    "v20_photos.py": "111796f2e42bcea4e515f904767f75b4433361c49d1d6a282cb6d7998a109c47",
+    "v20_probe.sh": "1ec3cfb6b9b6578bbc5918d82f0b5ffde7665e8a58dd0d813b00bc7fd2e52c18",
+    "v20_system.py": "6fd1af4acc97a990bda663d9ce73b5cce3b8d1d03b4e971ab804e30a7238578d",
+    "v20_verify.py": "fa0571c3eeed8351f37595e1f6c119259a79d62633842f96b09fcb139406e75c",
+    "v21_bootanimation.py": "2442b09fe85ea12e337e009b930769cbb6f2533367c3c65a536aaec8f4480989",
+    "v21_framework.py": "0fcf695c7cca055524a3a8a21cbe90310bb637e6a89ca95cc467ec2cc19770e4",
+    "v21_hardware_audit.py": "132018075b060f8ee9b2cbbc064aa46adde8929ad5f1dcce2b5f5cf6fa780e6d",
+    "v21_probe.sh": "e1ac8519a5e1ea85057b8f9ba4de6c20569414690ca6e53b11b3683d830bb7cc",
+    "v21_verify.py": "5d6593eecd58ae81f0b84cf82b634f85766e1c5fa4fbca624e6d08d61b50f690",
+    "verify_build.py": "dd548181a9b3ae62e1ec406885258470761f7570663afd9579bda866125a1370"
+  }
+}

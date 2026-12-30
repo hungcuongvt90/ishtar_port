@@ -1,0 +1,21 @@
+{
+  "cn/system.img": "7d3a4bf69a197362fb12d11f46815fe762e8b34edcb94764d7a596c11211dccf",
+  "cn/system_ext.img": "12f934f727efe69eb8952348ccd8031c0f8d2badd90fc6bba2ea66d7b67e0c5b",
+  "cn/product.img": "9ac0935f4e61a8bac1d56fc0cc53eb803031d03865003b1777def66bcabb5b45",
+  "cn/my_bigball.img": "d5fc02100b528046eaf468f6b605a560f909be8a7c14a44a2c6301ad7413869f",
+  "cn/my_carrier.img": "4cc0c12bdd449e73d2d5dce023cbda20175d7ae52c9e70c8f66eccb256241388",
+  "cn/my_engineering.img": "1cb852e9f405b2eda4589b1ad09a539c2ec6c7885c0e58527cde6d6513296f92",
+  "cn/my_heytap.img": "083e1ebbbdb9866bd562a7f3b44e439d91c340231f32bc2f13e1308ff8e4ef2d",
+  "cn/my_manifest.img": "13f80ab6f07156d236e385e61bae2a16adc0fe431da1424241b510db4de9777e",
+  "cn/my_product.img": "dcc00508a3d8d004baace19092809cb3220d3a0102493a33b473d2f7254d5d42",
+  "cn/my_region.img": "859858797ea31a54e93a3e7f58f4335a96f7baed61ef941581e86801f82d516b",
+  "cn/my_stock.img": "cfd903f4dee7bce3fbd93171749adc3d7b5f55317c9995f25e35008e1aac6b5a",
+  "gl/my_product.img": "a4e683aba24c0f2ffad255fa528d822560f63781a011d7afe4e33f0ccba84cfd",
+  "mi/product.img": "b178823ec4e5acbff556150b9ceeda8c4601b4a757891c93f664a61d82ab3d67",
+  "cn/packed/product.img": "a0f315aeae14bcbd3241dcb1ebb05edd15fbd63190497c1e438cf29882f23df8",
+  "cn/packed/system_ext.img": "3e9b694020501e510f5003ff8885ce9b56466340f25079cd7bbe35aa8929c639",
+  "odm.img": "c1af90a3283bb72297457da2db6a7b27bb18ee45eb26ba802a90342d2af1efe4",
+  "cn-vendor.img": "8f4f4c66ecdaf1e79cf204b42aaffd61ea06613d82d09e6a76f1316fbb8e02a0",
+  "cn/framework/services.jar": "d526cfadef1d326595bffcac0f2dacb0fbb698b7f2c1eed161b34cb512bd2692",
+  "cn/framework/oplus-services.jar": "ffc7acc72330314f6ad888d71d31d31054af07830a5e5ec8a4b279667e71d6b1"
+}

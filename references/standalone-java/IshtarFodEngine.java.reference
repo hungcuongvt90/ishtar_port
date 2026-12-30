@@ -1,0 +1,533 @@
+package com.android.server;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.os.HwBinder;
+import android.os.HwParcel;
+import android.os.IHwBinder;
+import android.os.SystemProperties;
+import android.util.Log;
+import android.view.Surface;
+import android.view.SurfaceControl;
+import java.util.function.LongSupplier;
+
+/**
+ * Enables the ishtar optical engine for the lifetime of Android's own
+ * fingerprint operations.
+ *
+ * system_server already holds the binder grant to the vendor fingerprint
+ * daemon, so the engine needs no helper process, root domain, property
+ * override or policy change. Android keeps ownership of every session: the
+ * enrollment overlay, keyguard and app prompts, touch checks, authentication,
+ * cancellation and cleanup are untouched. This class only adds what the
+ * Xiaomi HAL expects and ColorOS never asks for: the engine enable for the
+ * current operation, the indicator surface and the readiness handshake.
+ *
+ * Enrollment and authentication use different engine commands because the
+ * vendor daemon keeps separate state for them. The donor trial proved both
+ * pairs (enrollment 1/2, authentication 3/4) on this sensor, so the engine
+ * never guesses: a session records the pair it used and always reverses the
+ * same pair.
+ *
+ * Every start is matched by a stop on completion, error, cancel, client
+ * teardown or the bounded watchdog, so the engine can never be left on.
+ * Nothing here throws into the framework; a failed helper leaves the stock
+ * ColorOS flow exactly as it was.
+ */
+public final class IshtarFodEngine implements Runnable {
+    private static final String TAG = "IshtarFodEngine";
+    private static final String INTERFACE =
+            "vendor.xiaomi.hardware.fingerprintextension@1.0::IXiaomiFingerprint";
+    private static final String POSITION = "persist.vendor.sys.fp.fod.location.X_Y";
+    private static final String SIZE = "persist.vendor.sys.fp.fod.size.width_height";
+
+    // The only commands the donor engine ever issued. Nothing outside this
+    // allow-list, and no read path, is reachable from here.
+    private static final int TRANSACTION = 1;
+    private static final int INDICATOR = 1;
+    private static final int ENGINE = 4;
+    private static final int POLICY = 7;
+    private static final int INDICATOR_RELEASE = 0;
+    private static final int INDICATOR_READY = 1;
+    private static final int ENROLL_START = 1;
+    private static final int ENROLL_STOP = 2;
+    private static final int AUTH_START = 3;
+    private static final int AUTH_STOP = 4;
+    private static final int OPERATION_POLICY = 0;
+
+    private static final int NONE = 0;
+    private static final int ENROLL = 1;
+    private static final int AUTH = 2;
+
+    private static final int LAYER_STACK = 0;
+    private static final int LAYER = 2000000;
+    private static final int FORMAT_RGBA_8888 = 1;
+    private static final int MIN_SIZE = 64;
+    private static final int MAX_SIZE = 512;
+    private static final String SURFACE_NAME = "gxzw_anim";
+    private static final long SURFACE_WAIT_MS = 300L;
+    // The ishtar daemon reports these immediately after physical down/up.
+    // 6/20 reports local HBM readiness, not a new touch.
+    private static final int VENDOR = 6;
+    private static final int FINGER_DOWN = 22;
+    private static final int FINGER_UP = 23;
+    private static final long PRESS_LIMIT_NS = 1_500_000_000L;
+
+    // One enrollment can take a while; progress extends it up to a hard cap.
+    private static final long ENROLL_IDLE_MS = 180000L;
+    private static final long ENROLL_EXTEND_MS = 90000L;
+    private static final long ENROLL_LIMIT_MS = 900000L;
+    // Keyguard authentication can stay armed while the screen is on; the
+    // cap only bounds a session whose stop callback never arrives.
+    private static final long AUTH_LIMIT_MS = 900000L;
+
+    private static final Object LOCK = new Object();
+    private static Session session;
+    private static Thread watchdog;
+
+    /** Host tests replace this to drive the watchdog without sleeping. */
+    static LongSupplier nano;
+    private static long now() {
+        return nano == null ? System.nanoTime() : nano.getAsLong();
+    }
+
+    // A synchronous error may finish the client inside startHalOperation.
+    private static java.lang.ref.WeakReference<Object> pending;
+    public static void beforeStart(Object client) {
+        synchronized (LOCK) {
+            pending = new java.lang.ref.WeakReference<>(client);
+        }
+    }
+
+    public static void afterAuth(Object client, boolean authenticated) {
+        if (authenticated) onAuthStop(client);
+        else setPressed(client, false);
+    }
+
+    /** Only redraw an existing surface. Never start a session or send HAL commands here. */
+    public static void onAcquired(Object client, int info, int vendor) {
+        if (info == VENDOR && (vendor == FINGER_DOWN || vendor == FINGER_UP)) {
+            setPressed(client, vendor == FINGER_DOWN);
+        }
+    }
+
+    private static void setPressed(Object client, boolean pressed) {
+        synchronized (LOCK) {
+            if (session == null || session.client != client) return;
+            if ((session.pressUntil != 0) == pressed) return;
+            session.pressUntil = pressed ? now() + PRESS_LIMIT_NS : 0;
+            LOCK.notifyAll();
+            try {
+                post(session.surface, session.size, pressed);
+            } catch (Throwable failure) {
+                Log.e(TAG, "indicator redraw failed", failure);
+            }
+        }
+    }
+
+    private IshtarFodEngine() {}
+
+    /** Only the Goodix under-display sensor this engine was written for. */
+    static boolean supported() {
+        try {
+            return "ishtar".equals(SystemProperties.get("ro.product.odm.device"))
+                    && "goodix_fod".equals(SystemProperties.get("persist.vendor.sys.fp.vendor"))
+                    && "true".equals(SystemProperties.get("ro.hardware.fp.fod"))
+                    && "2.0".equals(SystemProperties.get("ro.hardware.fp.fod.touch.ctl.version"));
+        } catch (Throwable failed) {
+            Log.e(TAG, "device check failed", failed);
+            return false;
+        }
+    }
+
+    /** Enrollment client started its HAL operation. */
+    public static void onEnrollStart(Object client) {
+        start(client, ENROLL);
+    }
+
+    /** Enrollment HAL operation stopped by Android, including cancel. */
+    public static void onEnrollStop(Object client) {
+        stop(client, ENROLL, "enrollment stopped");
+    }
+
+    /** Enrollment progress; zero remaining means the enrollment completed. */
+    public static void onEnrollResult(Object client, int remaining) {
+        try {
+            synchronized (LOCK) {
+                if (session == null || session.client != client || session.mode != ENROLL) {
+                    return;
+                }
+                if (remaining <= 0) {
+                    closeLocked("enrollment complete");
+                    return;
+                }
+                setPressed(client, false);
+                long extended = now() + ENROLL_EXTEND_MS * 1000000L;
+                long limit = session.started + ENROLL_LIMIT_MS * 1000000L;
+                session.deadline = Math.min(Math.max(session.deadline, extended), limit);
+            }
+        } catch (Throwable failed) {
+            Log.e(TAG, "progress failed", failed);
+        }
+    }
+
+    /** Enrollment failed in the HAL or in the framework. */
+    public static void onEnrollError(Object client) {
+        stop(client, ENROLL, "enrollment error");
+    }
+
+    /** Keyguard or app authentication started its HAL operation. */
+    public static void onAuthStart(Object client) {
+        start(client, AUTH);
+    }
+
+    /** Authentication finished, failed or was cancelled. */
+    public static void onAuthStop(Object client) {
+        stop(client, AUTH, "authentication stopped");
+    }
+
+    /** Authentication failed in the HAL. */
+    public static void onAuthError(Object client) {
+        stop(client, AUTH, "authentication error");
+    }
+
+    private static void start(Object client, int mode) {
+        try {
+            synchronized (LOCK) {
+                if (pending == null || pending.get() != client) return;
+                pending = null;
+                if (!supported()) {
+                    return;
+                }
+                if (session != null && session.client == client && session.mode == mode) {
+                    return;
+                }
+                if (session != null) {
+                    closeLocked("mode change");
+                }
+                int[] geometry = geometry();
+                if (geometry == null) {
+                    Log.e(TAG, "invalid sensor geometry");
+                    return;
+                }
+                Session opened;
+                try {
+                    opened = open(geometry[0], geometry[1], geometry[2]);
+                } catch (Throwable failed) {
+                    Log.e(TAG, "indicator unavailable", failed);
+                    return;
+                }
+                try {
+                    opened.client = client;
+                    opened.mode = mode;
+                    if (command(ENGINE, mode == ENROLL ? ENROLL_START : AUTH_START) != 0) {
+                        throw new IllegalStateException("engine start rejected");
+                    }
+                    opened.engine = true;
+                    if (command(POLICY, OPERATION_POLICY) != 0) {
+                        throw new IllegalStateException("operation policy rejected");
+                    }
+                    if (command(INDICATOR, INDICATOR_READY) != 0) {
+                        throw new IllegalStateException("readiness rejected");
+                    }
+                    opened.ready = true;
+                } catch (Throwable failed) {
+                    Log.e(TAG, "engine start failed", failed);
+                    close(opened);
+                    return;
+                }
+                session = opened;
+                opened.started = now();
+                opened.deadline = opened.started
+                        + (mode == ENROLL ? ENROLL_IDLE_MS : AUTH_LIMIT_MS) * 1000000L;
+                try {
+                    arm();
+                } catch (Throwable failed) {
+                    closeLocked("watchdog unavailable");
+                    throw failed;
+                }
+                Log.i(TAG, mode == ENROLL ? "enrollment engine active" : "authentication engine active");
+            }
+        } catch (Throwable failed) {
+            Log.e(TAG, "unexpected start failure", failed);
+        }
+    }
+
+    /**
+     * Each client only reverses its own engine pair. A late stop callback
+     * from the other client must never tear down a live session.
+     */
+    private static void stop(Object client, int mode, String reason) {
+        try {
+            synchronized (LOCK) {
+                if (pending != null && pending.get() == client) pending = null;
+                if (session != null && session.client == client && session.mode == mode) {
+                    closeLocked(reason);
+                }
+            }
+        } catch (Throwable failed) {
+            Log.e(TAG, "unexpected stop failure", failed);
+        }
+    }
+
+    /** Called with the lock held; the binders are local and short. */
+    private static void closeLocked(String reason) {
+        Session closed = session;
+        session = null;
+        LOCK.notifyAll();
+        close(closed);
+        Log.i(TAG, "engine stopped: " + reason);
+    }
+
+    private static void close(Session closed) {
+        // The donor stops the engine before releasing readiness; keep that
+        // order so the vendor daemon sees the same teardown it proved.
+        if (closed.engine) {
+            closed.engine = false;
+            int value = closed.mode == ENROLL ? ENROLL_STOP : AUTH_STOP;
+            if (command(ENGINE, value) != 0) {
+                Log.e(TAG, "engine stop rejected");
+            }
+        }
+        if (closed.ready) {
+            closed.ready = false;
+            if (command(INDICATOR, INDICATOR_RELEASE) != 0) {
+                Log.e(TAG, "indicator release rejected");
+            }
+        }
+        closed.release();
+    }
+
+    /** One daemon thread for every session; it exits with the process. */
+    private static void arm() {
+        if (watchdog == null) {
+            Thread worker = new Thread(new IshtarFodEngine(), "ishtar-fod-engine");
+            worker.setDaemon(true);
+            worker.start();
+            watchdog = worker;
+        }
+        LOCK.notifyAll();
+    }
+
+    @Override public void run() {
+        while (true) {
+            try {
+                synchronized (LOCK) {
+                    if (session == null) {
+                        LOCK.wait();
+                        continue;
+                    }
+                    sweep();
+                    if (session == null) continue;
+                    long wake = session.pressUntil == 0 ? session.deadline
+                            : Math.min(session.deadline, session.pressUntil);
+                    long remaining = wake - now();
+                    // Sleep until the deadline instead of polling, so an idle
+                    // system_server wakes only when a session actually needs it.
+                    LOCK.wait(Math.max(1L, (remaining + 999999L) / 1000000L));
+                }
+            } catch (InterruptedException ignored) {
+                // Process-lifetime daemon: keep watching.
+            } catch (Throwable failed) {
+                Log.e(TAG, "watchdog stop failed", failed);
+            }
+        }
+    }
+
+    /** One watchdog pass; hosts call it directly with a controlled clock. */
+    static void sweep() {
+        synchronized (LOCK) {
+            if (session != null && now() >= session.deadline) {
+                closeLocked("watchdog");
+            } else if (session != null && session.pressUntil != 0 && now() >= session.pressUntil) {
+                setPressed(session.client, false);
+            }
+        }
+    }
+
+    /** A translucent disc keeps the ridges legible on both light and dark wallpapers. */
+    static void draw(Canvas canvas, int size, boolean pressed) {
+        canvas.drawColor(0, PorterDuff.Mode.CLEAR);
+        Paint paint = new Paint();
+        paint.setAntiAlias(true);
+        float radius = size / 2f;
+        if (pressed) {
+            // Preserve the successful V14 capture frame at the exact sensor size.
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawCircle(radius, radius, radius - 3f, paint);
+            return;
+        }
+        int checkpoint = canvas.save();
+        try {
+            canvas.scale(size / 100f, size / 100f);
+            paint.setColor(0x68151B25);
+            canvas.drawCircle(50, 50, 48, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(0x66FFFFFF);
+            paint.setStrokeWidth(0.85f);
+            canvas.drawCircle(50, 50, 47.6f, paint);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(3.4f);
+            paint.setColor(0xFFFFFFFF);
+            Path lines = new Path();
+            lines.moveTo(30, 24);
+            lines.cubicTo(41, 15, 59, 15, 70, 24);
+            lines.moveTo(21, 50);
+            lines.cubicTo(22, 36, 34, 26, 50, 26);
+            lines.cubicTo(66, 26, 79, 37, 79, 52);
+            lines.moveTo(24, 65);
+            lines.cubicTo(28, 61, 29, 56, 29, 51);
+            lines.cubicTo(29, 41, 38, 34, 50, 34);
+            lines.cubicTo(62, 34, 71, 42, 71, 52);
+            lines.cubicTo(71, 56, 73, 60, 77, 62);
+            lines.moveTo(30, 72);
+            lines.cubicTo(36, 66, 37, 58, 37, 52);
+            lines.cubicTo(37, 46, 42, 42, 50, 42);
+            lines.cubicTo(57, 42, 63, 46, 63, 52);
+            lines.cubicTo(63, 60, 66, 66, 72, 70);
+            lines.moveTo(37, 78);
+            lines.cubicTo(43, 71, 45, 62, 45, 55);
+            lines.cubicTo(45, 49, 54, 48, 55, 55);
+            lines.cubicTo(56, 64, 59, 71, 65, 77);
+            lines.moveTo(46, 81);
+            lines.cubicTo(48, 78, 49, 74, 50, 70);
+            lines.cubicTo(52, 74, 54, 78, 56, 81);
+            canvas.drawPath(lines, paint);
+        } finally {
+            canvas.restoreToCount(checkpoint);
+        }
+    }
+
+    private static void post(Surface surface, int size, boolean pressed) {
+        Canvas canvas = surface.lockCanvas(null);
+        if (canvas == null) throw new IllegalStateException("indicator canvas unavailable");
+        try {
+            draw(canvas, size, pressed);
+        } finally {
+            surface.unlockCanvasAndPost(canvas);
+        }
+    }
+
+    private static Session open(int size, int x, int y) throws Exception {
+        SurfaceControl control = new SurfaceControl.Builder()
+                .setName(SURFACE_NAME)
+                .setBufferSize(size, size)
+                .setFormat(FORMAT_RGBA_8888)
+                .build();
+        Surface surface = null;
+        try {
+            SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+            try {
+                transaction.setLayerStack(control, LAYER_STACK);
+                transaction.setLayer(control, LAYER);
+                transaction.setPosition(control, x, y);
+                transaction.show(control);
+                transaction.apply();
+            } finally {
+                transaction.close();
+            }
+            surface = new Surface(control);
+            post(surface, size, false);
+            long until = now() + SURFACE_WAIT_MS * 1000000L;
+            while (!surface.isValid()) {
+                if (now() >= until) {
+                    throw new IllegalStateException("indicator surface invalid");
+                }
+                Thread.sleep(20L);
+            }
+            return new Session(control, surface, size);
+        } catch (Exception failed) {
+            if (surface != null) {
+                surface.release();
+            }
+            control.release();
+            throw failed;
+        }
+    }
+
+    private static int command(int code, int value) {
+        try {
+            IHwBinder binder = HwBinder.getService(INTERFACE, "default");
+            if (binder == null) {
+                throw new IllegalStateException("fingerprint extension unavailable");
+            }
+            HwParcel request = new HwParcel();
+            HwParcel reply = new HwParcel();
+            try {
+                request.writeInterfaceToken(INTERFACE);
+                request.writeInt32(code);
+                request.writeInt32(value);
+                binder.transact(TRANSACTION, request, reply, 0);
+                reply.verifySuccess();
+                return reply.readInt32();
+            } finally {
+                request.releaseTemporaryStorage();
+                reply.release();
+            }
+        } catch (Throwable failed) {
+            Log.e(TAG, "command " + code + "/" + value + " failed", failed);
+            return -1;
+        }
+    }
+
+    private static int[] geometry() {
+        int[] size = pair(SystemProperties.get(SIZE));
+        int[] position = pair(SystemProperties.get(POSITION));
+        if (size == null || position == null || size[0] != size[1]
+                || size[0] < MIN_SIZE || size[0] > MAX_SIZE) {
+            return null;
+        }
+        return new int[]{size[0], position[0], position[1]};
+    }
+
+    private static int[] pair(String value) {
+        if (value == null) {
+            return null;
+        }
+        String[] parts = value.split(",");
+        if (parts.length != 2) {
+            return null;
+        }
+        try {
+            int first = Integer.parseInt(parts[0].trim());
+            int second = Integer.parseInt(parts[1].trim());
+            return first < 0 || second < 0 ? null : new int[]{first, second};
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    private static final class Session {
+        final SurfaceControl control;
+        final Surface surface;
+        final int size;
+        long pressUntil;
+        Object client;
+        int mode = NONE;
+        long started;
+        long deadline;
+        boolean engine;
+        boolean ready;
+
+        Session(SurfaceControl control, Surface surface, int size) {
+            this.control = control;
+            this.surface = surface;
+            this.size = size;
+        }
+
+        void release() {
+            try {
+                surface.release();
+            } catch (Throwable failed) {
+                Log.e(TAG, "surface release failed", failed);
+            }
+            try {
+                control.release();
+            } catch (Throwable failed) {
+                Log.e(TAG, "control release failed", failed);
+            }
+        }
+    }
+}

@@ -1,0 +1,337 @@
+"""Build and probe the consolidated ports, then publish a labelled Global ZIP."""
+import argparse
+import fcntl
+from dataclasses import replace
+import hashlib
+import json
+import os
+import re
+from pathlib import Path, PurePosixPath
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+from checks import require
+from images import Image, verify, write_tar
+from sign import avbtool, clone, private_key
+from recovery_verified import TARGETS
+from recovery_framework import patch_image
+from recovery_layout import replace_stored
+from update import digest
+from system_display import timestamp_options
+from provenance import source_pins
+from source_layout import layout, verify_preserved
+from system_ports import TIMESTAMP
+from system_cloud import cloud_receipt
+from build_apps import run_stage
+import verify_native
+import recovery_pack as rp
+import android_auto
+import permission_overlay
+import photos
+import bootanimation as boot
+
+SRC = Path(__file__).resolve().parent
+PROJECT = SRC.parent
+INPUTS = json.loads((SRC / 'release-inputs.json').read_text())
+NAME = INPUTS['archive_prefix']
+BASE_SHA = 'f23882fcb0b03b09980a910148f0ea379e6f1968ca2489e190395a065380fc22'
+RECEIPTS = {
+    'probe-verified.json': '94cf97b3e9142d742fe079d17cb9f492990de878c04a8915dfd42b9bbcdd2ba9',
+    'release-verified.json': '94dfa04e19f4302a0b83fb7d5018b945b51673ed1a1a098a4c8a678998aca0c5',
+    'system-verified.json': '5853a1668911ac239a5b2c5ad919a863d2fcaec690a4afb7477a532717fcc7a3',
+    'build/source-sha256.json': 'f1b3d94a1be31849b0362e112a93cd85ff72882694dd2dba52e43dc9dae9cf20',
+}
+REFERENCE = '/my_stock/etc/ishtar-reference'
+PACKAGES = {
+    '/my_stock/priv-app/PhoneManager': ('com.coloros.phonemanager', 'PhoneManager.apk',
+        '6bb35392b441881a0afe8cb7a4a216ef25815508a571fdeefcf671f114c5c37d'),
+    '/my_stock/priv-app/StdSP': ('com.oplus.stdsp', 'StdSP.apk',
+        'ab039f492e5d7eebe9a0a674abc17c754043c46016923cc9e40d01b0be6e5a8c'),
+}
+MARKET = '/my_stock/priv-app/KeKeMarket/KeKeMarket.apk'
+MARKET_SHA = 'a525fd31902599921d235c66890403e256ad990908b740ce0e81e069e149e10d'
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, sort_keys=True, indent=2) + '\n')
+
+
+def baseline(prior, source):
+    for name, pin in RECEIPTS.items():
+        require(digest(prior / name) == pin, 'Immutable base receipt ' + name)
+    release = json.loads((prior / 'release-verified.json').read_text())
+    require(digest(source) == release['sha256'] == BASE_SHA
+            and source.stat().st_size == release['size'], 'Published Global base archive')
+    old_sources = json.loads((prior / 'build/source-sha256.json').read_text())
+    current = source_pins()
+    verify_preserved(old_sources, current)
+    probes = json.loads((prior / 'probe-verified.json').read_text())
+    require(probes.keys() == set(layout()['previous_probe_paths'])
+            and all(digest(prior / name) == pin for name, pin in probes.items()),
+            'All original V20 probe inputs and evidence retained')
+    for name, pin in release['images'].items():
+        require(digest(prior / 'signed' / (name[:-2] + '.img')) == pin, 'V20 image ' + name)
+    with zipfile.ZipFile(source) as archive:
+        rows = rp.read_manifest(archive.read('manifest'))
+        require(list(rows) == ['helper'] + [n + '_a' for n in TARGETS], 'All fourteen V20 targets')
+        require(all(rows[n][2] == pin for n, pin in release['images'].items()), 'V20 image manifest')
+    return current, rows
+
+
+def compose(before, replacements):
+    tree = dict(before)
+    require(REFERENCE not in tree and boot.PATH + '.reference' not in tree, 'Fresh port reference paths')
+    additions = {REFERENCE: replace(tree['/my_stock/etc'], size=0, override=b'')}
+    moved = {}
+    for folder, (package, apk, pin) in PACKAGES.items():
+        paths = {p for p in tree if p == folder or p.startswith(folder + '/')}
+        require(folder in paths and folder + '/' + apk in paths, 'Complete audited package tree ' + package)
+        require(boot.sha(tree[folder + '/' + apk].read()) == pin, 'Audited signed APK ' + package)
+        target = REFERENCE + '/' + PurePosixPath(folder).name
+        for path in paths:
+            moved[path] = target + path[len(folder):] + ('.reference' if path == folder + '/' + apk else '')
+    for old, new in moved.items():
+        additions[new] = tree.pop(old)
+    original = tree[boot.PATH]
+    tree[boot.PATH] = original.changed(boot.trim(original.read()))
+    additions[boot.PATH + '.reference'] = original
+    modified = [boot.PATH]
+    for path, data in replacements.items():
+        require(path.startswith('/system/framework/') and path.endswith('.jar') and path in tree, 'Existing framework path ' + path)
+        if tree[path].read() == data:
+            continue
+        tree[path] = tree[path].changed(data)
+        modified.append(path)
+        stale = path + '.fsv_meta'
+        if stale in tree:
+            reference = stale + '.ishtar-reference'
+            require(reference not in tree, 'Fresh metadata reference ' + reference)
+            moved[stale] = reference
+            additions[reference] = tree.pop(stale)
+    tree.update(additions)
+    for path, node in before.items():
+        final = moved.get(path, path)
+        require(tree[final].metadata() == node.metadata(), 'Retained V20 attributes ' + path)
+        if path not in modified:
+            require(tree[final] is node, 'Unrelated V20 file changed ' + path)
+    require(tree.keys() == (before.keys() - moved.keys()) | additions.keys(), 'Exact port path accounting')
+    files = dict(additions)
+    files.update({p: tree[p] for p in modified})
+    for folder in PACKAGES:
+        whiteout = str(PurePosixPath(folder).with_name('.wh.' + PurePosixPath(folder).name))
+        files[whiteout] = original.changed(b'')
+    for path in moved.keys() - {p for folder in PACKAGES for p in before if p == folder or p.startswith(folder + '/')}:
+        whiteout = str(PurePosixPath(path).with_name('.wh.' + PurePosixPath(path).name))
+        files[whiteout] = original.changed(b'')
+    for path in list(files):
+        for parent in PurePosixPath(path).parents:
+            files[str(parent)] = tree[str(parent)]
+    delta = {'modified': modified, 'relocated': moved, 'removed_without_reference': [],
+             'added': sorted(additions.keys() - moved.values()),
+             'disabled_packages': [row[0] for row in PACKAGES.values()]}
+    return tree, files, delta
+
+
+def preserved_ports(tree, prior, work):
+    verify_native.check_probe(work)
+    jars = json.loads((work / 'build/verified.json').read_text())
+    require(set(jars) == {'framework', 'services', 'oplus-services', 'telephony-common'}, 'Four V20 framework JARs')
+    for name, pin in jars.items():
+        require(boot.sha(tree['/system/framework/' + name + '.jar'].read())
+                == pin == digest(work / 'build' / (name + '.jar')), 'Freshly tested framework JAR ' + name)
+    require(boot.sha(tree[MARKET].read()) == MARKET_SHA, 'Original signed App Market retained')
+    require(cloud_receipt(tree) == json.loads((prior / 'cloud-compatibility.json').read_text()),
+            'User-validated OPPO Cloud restore configuration retained')
+    android_auto.verify_tree(tree, prior / 'android-auto')
+    photos.verify_tree(tree, prior / 'photos')
+    return jars
+
+
+def image(root, prior, work, rows):
+    original = prior / 'signed/system.img'
+    replacements = {'/system/framework/' + n + '.jar': (work / 'build' / (n + '.jar')).read_bytes()
+                    for n in ('framework', 'services', 'oplus-services', 'telephony-common')}
+    tree, files, delta = compose(Image(original), replacements)
+    jars = preserved_ports(tree, prior, work)
+    write_json(work / 'delta-port.json', delta)
+    out = work / 'signed'
+    out.mkdir()
+    target = out / 'system.img'
+    vbmeta = out / 'vbmeta_system.img'
+    run, read = avbtool(root)
+    old_header, descriptors = read(prior / 'signed/vbmeta_system.img')
+    old = {d.partition_name: d for d in descriptors}
+    clone(original, target)
+    require(not target.samefile(original), 'Independent system image clone')
+    os.truncate(target, old['system'].image_size)
+    command = [root / 'erofs-utils-1.8.6/mkfs/mkfs.erofs', '--incremental=data',
+               '--aufs', '--ovlfs-strip=1', '--tar=f', *timestamp_options(TIMESTAMP),
+               '-b4096', '-zlz4hc,9', '-C16384', target]
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as child:
+        with child.stdin as pipe:
+            write_tar(files, pipe, TIMESTAMP)
+        require(child.wait() == 0, 'Incremental EROFS build')
+    require(target.stat().st_size <= 5324124160, 'System partition and AVB headroom')
+    verify(tree, Image(target))
+    print('Verified every base path, byte and attribute against the intended port tree', len(tree), flush=True)
+    run('add_hashtree_footer', '--image', target, '--partition_name', 'system',
+        '--hash_algorithm', 'sha256', '--do_not_generate_fec', '--partition_size', rows['system_a'][1])
+    key = private_key()
+    run('extract_public_key', '--key', key, '--output', out / 'public.bin')
+    require((out / 'public.bin').read_bytes() in (prior / 'signed/vbmeta_system.img').read_bytes(),
+            'Original development AVB signing key')
+    for name in ('product', 'system_ext'):
+        (out / (name + '.img')).symlink_to((prior / 'signed' / (name + '.img')).resolve())
+    args = []
+    for name in ('system', 'system_ext', 'product'):
+        args += ['--include_descriptors_from_image', out / (name + '.img')]
+    run('make_vbmeta_image', '--algorithm', 'SHA256_RSA2048', '--key', key,
+        '--rollback_index', old_header.rollback_index, '--output', vbmeta,
+        '--padding_size', rows['vbmeta_system_a'][1], *args)
+    header, descriptors = read(vbmeta)
+    new = {d.partition_name: d for d in descriptors}
+    require(header.flags == old_header.flags == 0 and header.rollback_index == old_header.rollback_index
+            and new.keys() == old.keys() == {'system', 'system_ext', 'product'}, 'Retained AVB chain configuration')
+    for name in ('system_ext', 'product'):
+        require(old[name].encode() == new[name].encode(), 'Unchanged AVB descriptor ' + name)
+    run('verify_image', '--image', vbmeta, '--key', key)
+    run('verify_image', '--image', target)
+    subprocess.run([root / 'erofs-utils-1.8.6/fsck/fsck.erofs', target], check=True)
+    final = Image(target)
+    verify(tree, final)
+    preserved_ports(final, prior, work)
+    permission_overlay.verify_tree(Image(out / 'system_ext.img'), prior / 'permission-overlay')
+    pins = {name + '_a': digest(out / (name + '.img')) for name in ('system', 'vbmeta_system')}
+    require(all((out / (n[:-2] + '.img')).stat().st_size == rows[n][1] for n in pins), 'Full physical image capacities')
+    write_json(work / 'system-verified.json', {'images': pins, 'all_paths_bytes_attributes_verified': True,
+        'verified_framework_jars': jars, 'unchanged_app_market_sha256': MARKET_SHA,
+        'bootanimation_sha256': boot.sha(final[boot.PATH].read()), 'delta': delta, 'nodes': len(final)})
+    return pins
+
+
+def package(source, work, output, rows, pins, label=None):
+    verify_native.check_probe(work)
+    require(json.loads((work / 'system-verified.json').read_text())['images'] == pins
+            and all(digest(work / 'signed' / (name[:-2] + '.img')) == pin for name, pin in pins.items()),
+            'Verified images changed after complete filesystem and AVB verification')
+    label = label or INPUTS['label']
+    require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,31}', label) is not None, 'Safe release label')
+    previous_label = INPUTS['base_label'].encode()
+    target_label = label.encode()
+    require(target_label != previous_label and len(target_label) == len(previous_label),
+            'New release label fits the fixed archive layout')
+    with zipfile.ZipFile(source) as archive:
+        old_manifest = archive.read('manifest')
+        manifest = old_manifest.replace(b'SKYWARD_' + previous_label + b' ', b'SKYWARD_' + target_label + b' ')
+        require(manifest != old_manifest, 'New release title')
+        for name, pin in pins.items():
+            manifest = manifest.replace(rows[name][2].encode(), pin.encode())
+        expected = {n: (o, s, pins.get(n, h)) for n, (o, s, h) in rows.items()}
+        require(rp.read_manifest(manifest) == expected and len(manifest) == len(old_manifest), 'Release manifest and fixed offsets')
+        old_temp = b'ishtar-' + previous_label.lower() + b'.'
+        new_temp = b'ishtar-' + target_label.lower() + b'.'
+        script = archive.read(rp.INSTALLER).replace(previous_label, target_label).replace(old_temp, new_temp)
+        require(len(script) == rp.RESERVE and target_label + b' verified' in script and new_temp in script,
+                'Labelled installer identity')
+        subprocess.run(['sh', '-n'], input=script, check=True)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix='.ishtar-release-') as folder:
+        temp = Path(folder) / output.name
+        if sys.platform == 'darwin':
+            subprocess.run(['cp', '-c', source, temp], check=True)
+        else:
+            shutil.copyfile(source, temp)
+        require(not temp.samefile(source), 'Independent release archive')
+        for name, pin in pins.items():
+            patch_image(temp, 'images/' + name + '.img', work / 'signed' / (name[:-2] + '.img'), pin)
+        replace_stored(temp, {'manifest': manifest, rp.INSTALLER: script})
+        require(temp.stat().st_size == source.stat().st_size, 'Fixed Skyward ZIP layout')
+        rp.audit(temp, True, require_full_physical=True)
+        with zipfile.ZipFile(source) as before, zipfile.ZipFile(temp) as after:
+            require(before.namelist() == after.namelist(), 'Retained recovery ZIP member order')
+            changed = {'manifest', rp.INSTALLER, *('images/' + n + '.img' for n in pins)}
+            for info in before.infolist():
+                other = after.getinfo(info.filename)
+                if info.filename not in changed:
+                    require(info.CRC == other.CRC and info.file_size == other.file_size, 'Retained ZIP payload ' + info.filename)
+            require(after.read('manifest') == manifest and after.read(rp.INSTALLER) == script, 'Final installer readback')
+        pin = digest(temp)
+        os.link(temp, output)
+    with output.with_suffix('.zip.sha256').open('x') as stream:
+        print(pin, '', output.name, file=stream)
+    write_json(work / 'release-verified.json', {'file': str(output), 'sha256': pin, 'size': output.stat().st_size,
+        'region': 'gl', 'label': label, 'base_release_sha256': BASE_SHA, 'changed_images': pins, 'all_fourteen_images_audited': True,
+        'inherited_base_receipts': RECEIPTS, 'new_framework_runtime_probe_performed': True,
+        'runtime_probe_receipt_sha256': digest(work / 'probe-verified.json'),
+        'sources_sha256': digest(work / 'build/source-sha256.json'),
+        'physical_double_tap_and_reverse_charging_tested': False,
+        'physical_charge_limit_and_game_touch_tested': False,
+        'touch_direction_and_game_lifecycle_bridge_included': True,
+        'charge_limit_pause_resume_bridge_included': True,
+        'uniperf_and_custom_game_sensitivity_ported': False,
+        'new_rom_flashed': False,
+        'live_package_test_receipt_sha256': digest(work / 'oppo-removal-tested.json'),
+        'gui_install_tested': False,
+        'cloud_restore': 'Configuration preserved; user confirmed Global V20 restore worked'})
+    print('Global ' + label + ' ready:', output, pin, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, default=PROJECT / '.ishtar-work')
+    parser.add_argument('--label', default=INPUTS['label'], help='Output ZIP/installer label')
+    parser.add_argument('--prior', type=Path, default=PROJECT / INPUTS['base_work'])
+    parser.add_argument('--source', type=Path, default=PROJECT / INPUTS['base_archive'])
+    parser.add_argument('--framework-input', type=Path, default=PROJECT / INPUTS['framework_input'])
+    parser.add_argument('--work', type=Path, default=PROJECT / '.ishtar-work/global-release')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--device-test', type=Path, default=PROJECT / INPUTS['package_test_receipt'])
+    parser.add_argument('--serial', required=True)
+    args = parser.parse_args()
+    require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,31}', args.label) is not None, 'Safe release label')
+    require(args.label != INPUTS['base_label'] and len(args.label) == len(INPUTS['base_label']),
+            'New release label fits the fixed archive layout')
+    args.output = args.output or PROJECT / 'patched' / (NAME + args.label + '.zip')
+    for field in ('root', 'prior', 'source', 'framework_input', 'work', 'output', 'device_test'):
+        setattr(args, field, getattr(args, field).resolve())
+    for path in (args.work, args.output, args.output.with_suffix('.zip.sha256')):
+        require(not os.path.lexists(path), 'Refusing overwrite ' + str(path))
+    pins, rows = baseline(args.prior, args.source)
+    device = json.loads(args.device_test.read_text())
+    require(all(device.get(n) is True for n in ('both_oppo_packages_disabled', 'data_preserved',
+            'regular_install_update_uninstall_passed', 'app_market_and_native_installer_preserved',
+            'google_verifier_preserved')), 'Successful live package lifecycle checks with both OPPO packages disabled')
+    args.work.mkdir(parents=True)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(args.device_test, args.work / 'oppo-removal-tested.json')
+    write_json(args.work / 'source-sha256.json', pins)
+    require(args.serial and not args.serial.startswith('-'), 'Explicit connected device for temporary probes')
+    for name in ('remote', 'android-auto', 'photos', 'permission-overlay'):
+        (args.work / name).symlink_to((args.prior / name).resolve(), target_is_directory=True)
+    env = dict(os.environ, PYTHONPATH=str(SRC), PYTHONDONTWRITEBYTECODE='1')
+    env['JAVA_TOOL_OPTIONS'] = (env.get('JAVA_TOOL_OPTIONS', '') + ' -XX:TieredStopAtLevel=1').strip()
+    env['PATH'] = os.pathsep.join([str(Path(env.get('ANDROID_HOME', env.get('ANDROID_SDK_ROOT', ''))) / 'platform-tools'),
+        str(args.root / 'erofs-utils-1.8.6/mkfs'), str(args.root / 'erofs-utils-1.8.6/fsck'), env.get('PATH', '')])
+    python = [sys.executable, '-Bu']
+    stages = [('tests', python + ['-m', 'unittest', 'discover', '-s', str(SRC / 'tests'), '-v']),
+              ('framework', python + [SRC / 'framework_native.py', args.framework_input, args.work / 'build', 'gl']),
+              ('probe', ['sh', SRC / 'probe.sh', args.work, args.serial])]
+    for name, command in stages:
+        if name == 'probe':
+            with (args.root / 'phone-probe.lock').open('a') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                run_stage(name, command, args.work, env)
+        else:
+            run_stage(name, command, args.work, env)
+    verify_native.check_probe(args.work)
+    images = image(args.root, args.prior, args.work, rows)
+    require(source_pins() == pins, 'Sources unchanged during release image build')
+    package(args.source, args.work, args.output, rows, images, args.label)
+    require(source_pins() == pins, 'Sources unchanged during release packaging')
+
+
+if __name__ == '__main__':
+    main()

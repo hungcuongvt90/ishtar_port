@@ -1,0 +1,48 @@
+#!/sbin/sh
+# Skyward supplies the same seekable FUSE path for local files and sideload.
+OUTFD=$2
+ARCHIVE=$3
+say() {
+    if [ -n "$OUTFD" ]; then
+        printf 'ui_print %s\nui_print\n' "$1" >"/proc/self/fd/$OUTFD"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+fail() { say "Installation stopped - $1"; exit 1; }
+[ "$1" = 3 ] || fail 'Expected recovery API 3'
+(set -o pipefail) 2>/dev/null || fail 'Missing shell pipefail'
+set -o pipefail
+[ -f "$ARCHIVE" ] && [ -r "$ARCHIVE" ] || fail 'Missing seekable package'
+case "$4" in
+    --preflight-only) ;;
+    ''|retry) [ "$ARCHIVE" = /sideload/package.zip ] || fail 'Start this ZIP from Skyward Install' ;;
+    *) fail 'Unknown recovery option' ;;
+esac
+say '@TITLE@'
+say 'This writes the opposite slot with the verified ColorOS build. No data format or automatic reboot.'
+umask 077
+work=$(mktemp -d /tmp/ishtar-r8-v5.XXXXXX) || fail 'Cannot allocate RAM directory'
+case "$work" in /tmp/ishtar-r8-v5.??????) ;; *) fail 'Invalid RAM directory' ;; esac
+trap 'rm -f "$work/helper" "$work/manifest" && rmdir "$work"' EXIT
+raw_seek() { dd if="$ARCHIVE" bs=1048576 iflag=skip_bytes,count_bytes skip="$1" count="$2" 2>/dev/null; }
+raw_seek @HELPER_OFFSET@ @HELPER_SIZE@ > "$work/helper" || fail 'Cannot extract helper'
+raw_seek @MANIFEST_OFFSET@ @MANIFEST_SIZE@ > "$work/manifest" || fail 'Cannot extract manifest'
+actual=$(sha256sum "$work/helper") || fail 'Cannot hash helper'
+[ "$(printf '%s' "$actual" | cut -d ' ' -f 1)" = '@HELPER_HASH@' ] || fail 'Helper checksum mismatch'
+actual=$(sha256sum "$work/manifest") || fail 'Cannot hash manifest'
+[ "$(printf '%s' "$actual" | cut -d ' ' -f 1)" = '@MANIFEST_HASH@' ] || fail 'Manifest checksum mismatch'
+chmod 700 "$work/helper" || fail 'Cannot run helper'
+say 'Checking ishtar, snapshot state, target-slot sizes and Skyward mappings.'
+"$work/helper" --mode preflight --manifest "$work/manifest" || fail 'Preflight failed. Stay in recovery and check the install log.'
+if [ "$4" = --preflight-only ]; then
+    say 'Read-only preflight complete. No images written.'
+    exit 0
+fi
+[ "$ARCHIVE" = /sideload/package.zip ] || fail 'Expected Skyward package'
+[ "$(stat -c %s "$ARCHIVE")" = '@ZIP_LENGTH@' ] || fail 'Incorrect package size'
+"$work/helper" --mode write --zip "$ARCHIVE" --manifest "$work/manifest" || fail 'Write or readback failed. Stay in Skyward.'
+say 'Verifying all target-slot images on the phone.'
+"$work/helper" --mode verify --zip "$ARCHIVE" --manifest "$work/manifest" || fail 'Verification failed. Stay in Skyward.'
+say 'Verified. Stay in recovery until you explicitly choose a next slot.'
+exit 0

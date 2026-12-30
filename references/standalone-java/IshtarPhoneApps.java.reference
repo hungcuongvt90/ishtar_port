@@ -1,0 +1,289 @@
+package android.app;
+
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewTreeObserver;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.*;
+
+/** Extend only the phone settings adapter. The host owns the views, click
+ * handlers, order and persistence. No change to car app discovery. */
+final class IshtarPhoneApps implements Runnable, ViewTreeObserver.OnGlobalLayoutListener {
+    static final String HOST = "com.google.android.projection.gearhead";
+    static final String SCREEN = HOST + ".companion.settings.LauncherAppSettingsActivity";
+    private static final String ICON = "com.google.android.apps.auto.components.graphics.icon.GhIcon";
+    private static final String TAG = "IshtarPhoneApps";
+    private final Activity activity;
+    private final View root;
+    private final Object adapter;
+    private final List<List<Object>> lists;
+    private Object generation;
+    private boolean posted;
+    private boolean stopped;
+
+    static boolean matches(String pkg,String name) {
+        return HOST.equals(pkg) && SCREEN.equals(name);
+    }
+    static void attach(Activity a) {
+        if (!SCREEN.equals(a.getClass().getName())) return;
+        try {
+            if (!matches(a.getPackageName(),a.getClass().getName())) return;
+            IshtarPhoneApps hook=new IshtarPhoneApps(a);
+            hook.root.getViewTreeObserver().addOnGlobalLayoutListener(hook);
+            hook.onGlobalLayout();
+        } catch (Exception | LinkageError e) { unavailable(e); }
+    }
+    private static void unavailable(Throwable e) {
+        Log.w(TAG,"Using stock launcher settings ("+e.getClass().getSimpleName()+")");
+    }
+    private static void check(boolean value) {
+        if (!value) throw new IllegalStateException("Unexpected launcher adapter");
+    }
+    private static boolean instance(Field f) {
+        return Modifier.isPublic(f.getModifiers()) && !Modifier.isStatic(f.getModifiers());
+    }
+    static Field adapterField(Class<?> screen) {
+        Field found=null;
+        for (Field f:screen.getDeclaredFields()) {
+            if (!instance(f) || f.getType().isPrimitive() || View.class.isAssignableFrom(f.getType())) continue;
+            int count=0;
+            boolean owner=false;
+            for (Field local:f.getType().getDeclaredFields()) if (instance(local)) {
+                if (local.getType()==List.class) count++;
+                if (local.getType()==screen) owner=true;
+            }
+            if (count==3 && owner) { check(found==null); found=f; }
+        }
+        check(found!=null);
+        return found;
+    }
+    private IshtarPhoneApps(Activity a) throws Exception {
+        activity=a;
+        root=a.getWindow().getDecorView();
+        adapter=adapterField(a.getClass()).get(a);
+        lists=lists(adapter);
+    }
+    @SuppressWarnings("unchecked")
+    static List<List<Object>> lists(Object adapter) throws Exception {
+        List<List<Object>> result=new ArrayList<>();
+        for (Field f:adapter.getClass().getDeclaredFields()) if (instance(f) && f.getType()==List.class) {
+            Object list=f.get(adapter);
+            check(list!=null && list.getClass()==ArrayList.class);
+            result.add((List<Object>)list);
+        }
+        check(result.size()==3);
+        return result;
+    }
+    // Each native refresh replaces the sort header. A toggle or drag keeps it.
+    static List<Object> displayed(List<List<Object>> lists) {
+        List<Object> result=lists.get(0);
+        for (List<Object> list:lists) if (list.size()>result.size()) result=list;
+        return result;
+    }
+    public void onGlobalLayout() {
+        if (posted || stopped) return;
+        List<Object> all=displayed(lists);
+        if (!all.isEmpty() && generation!=all.get(0)) posted=root.post(this);
+    }
+    public void run() {
+        posted=false;
+        if (stopped || activity.isFinishing() || activity.isDestroyed()) return;
+        try {
+            List<Object> all=displayed(lists);
+            if (all.isEmpty() || generation==all.get(0)) return;
+            generation=all.get(0);
+            Map<String,?> toggles=activity.getSharedPreferences("LAUNCHER_APP_ENABLED_DISABLED",0).getAll();
+            boolean custom=activity.getSharedPreferences("CUSTOMIZATION_ENABLED_DISABLED",0).getBoolean("CUSTOMIZATION_STATUS_KEY",false);
+            Map<String,?> order=custom ? activity.getSharedPreferences("LAUNCHER_APP_POSITIONS",0).getAll() : null;
+            int count=merge(adapter,lists,entries(activity.getPackageManager()),toggles,order);
+            Log.i(TAG,"Refreshed native settings, additional components="+count);
+        } catch (Exception | LinkageError e) {
+            stopped=true;
+            ViewTreeObserver tree=root.getViewTreeObserver();
+            if (tree.isAlive()) tree.removeOnGlobalLayoutListener(this);
+            unavailable(e);
+        }
+    }
+    static Map<ComponentName,String> entries(PackageManager pm) {
+        // Ordinary launcher components first.
+        Map<ComponentName,String> result=new LinkedHashMap<>();
+        add(pm,new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),result);
+        // Every other launchable phone activity as well, so the customize
+        // launcher lists the full phone app set. Components without a launcher
+        // icon are skipped by the native adapter, which keeps the list usable.
+        add(pm,new Intent(Intent.ACTION_MAIN),result);
+        return result;
+    }
+    private static void add(PackageManager pm,Intent query,Map<ComponentName,String> result) {
+        for (ResolveInfo r:pm.queryIntentActivities(query,0)) {
+            if (r.activityInfo==null || !r.activityInfo.enabled || !r.activityInfo.exported
+                    || r.activityInfo.permission!=null || r.activityInfo.applicationInfo==null
+                    || !r.activityInfo.applicationInfo.enabled
+                    || (r.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SUSPENDED)!=0
+                    || HOST.equals(r.activityInfo.packageName)) continue;
+            ComponentName id=new ComponentName(r.activityInfo.packageName,r.activityInfo.name);
+            if (result.containsKey(id)) continue;
+            CharSequence name=null;
+            try { name=r.loadLabel(pm); } catch (RuntimeException removed) { /* use package */ }
+            if (name==null || name.length()==0) name=id.getPackageName();
+            result.put(id,name.toString());
+        }
+    }
+    // Match the installed app by type signatures so simple obfuscation changes
+    // do not require repackaging the framework. Reject an ambiguous layout.
+    static final class Model {
+        final Constructor<?> item, key;
+        final Object other;
+        final Field identity;
+        final Method read, icon;
+        final Class<?> base;
+        static Constructor<?> find(Class<?> type) {
+            if (!Comparable.class.isAssignableFrom(type)) return null;
+            for (Constructor<?> ctor:type.getConstructors()) {
+                Class<?>[] p=ctor.getParameterTypes();
+                if (p.length==4 && ICON.equals(p[1].getName()) && p[2]==String.class && p[3]==int.class) return ctor;
+            }
+            return null;
+        }
+        Model(Constructor<?> ctor) throws Exception {
+            check(ctor!=null);
+            item=ctor;
+            base=item.getDeclaringClass().getSuperclass();
+            Class<?> id=item.getParameterTypes()[0], picture=item.getParameterTypes()[1];
+            Field field=null;
+            for (Field f:base.getDeclaredFields()) if (instance(f) && f.getType()==id) { check(field==null); field=f; }
+            check(field!=null && Modifier.isAbstract(base.getModifiers()));
+            identity=field;
+            read=method(id,ComponentName.class,false);
+            icon=method(picture,picture,true,ComponentName.class);
+            Constructor<?> keyMaker=null;
+            for (Constructor<?> c:id.getConstructors()) {
+                Class<?>[] p=c.getParameterTypes();
+                if (p.length==5 && p[0]==ComponentName.class && p[1].isEnum() && p[2]==boolean.class &&
+                        p[3]==boolean.class && p[4]==boolean.class) { check(keyMaker==null); keyMaker=c; }
+            }
+            check(keyMaker!=null);
+            key=keyMaker;
+            Object value=null;
+            for (Object e:key.getParameterTypes()[1].getEnumConstants()) if ("OTHER".equals(((Enum<?>)e).name())) value=e;
+            check(value!=null); other=value;
+        }
+        ComponentName component(Object o) throws Exception {
+            return (ComponentName)read.invoke(identity.get(o));
+        }
+        Object make(ComponentName id,String name) throws Exception {
+            Object app=key.newInstance(id,other,true,false,false); // parked-only settings record
+            Object value=item.newInstance(app,icon.invoke(null,id),name,-1);
+            check(id.equals(component(value)));
+            return value;
+        }
+    }
+    static Method method(Class<?> type,Class<?> result,boolean statik,Class<?>... args) {
+        Method hit=null;
+        for (Method m:type.getDeclaredMethods()) {
+            if (Modifier.isPublic(m.getModifiers()) && Modifier.isStatic(m.getModifiers())==statik &&
+                m.getReturnType()==result && Arrays.equals(args,m.getParameterTypes())) { check(hit==null); hit=m; }
+        }
+        check(hit!=null); return hit;
+    }
+    private static boolean same(List<Object> all,int index,List<Object> items) {
+        if (index<0 || index+items.size()>all.size()) return false;
+        for (int i=0;i<items.size();i++) if (all.get(index+i)!=items.get(i)) return false;
+        return true;
+    }
+    static int merge(Object adapter,List<List<Object>> lists,Map<ComponentName,String> apps,
+                     Map<String,?> toggles,Map<String,?> order) throws Exception {
+        List<Object> all=displayed(lists), enabled=null, hidden=null;
+        Constructor<?> item=null;
+        for (Object obj:all) {
+            item=Model.find(obj.getClass());
+            if (item!=null) break;
+        }
+        // This build may momentarily have only built-in shortcuts.
+        if (item==null && "ycw".equals(adapter.getClass().getName()))
+            item=Model.find(adapter.getClass().getClassLoader().loadClass("ntv"));
+        Model model=new Model(item);
+        int start=0;
+        while (start<all.size() && !model.base.isInstance(all.get(start))) start++;
+        check(start==1 || start==2);
+        for (List<Object> list:lists) if (list!=all) {
+            if (!list.isEmpty() && same(all,start,list)) { check(enabled==null); enabled=list; }
+            else { check(hidden==null); hidden=list; }
+        }
+        check(enabled!=null && hidden!=null);
+        int split=start+enabled.size();
+        check(hidden.isEmpty() ? split==all.size() : split+1+hidden.size()==all.size() && same(all,split+1,hidden));
+        Class<?> parent=adapter.getClass().getSuperclass();
+        Method notify=method(parent,void.class,false);
+        check(Modifier.isFinal(notify.getModifiers()) && Modifier.isAbstract(parent.getModifiers()));
+        method(parent,int.class,false);
+        Object divider=hidden.isEmpty()?null:all.get(split);
+        Set<ComponentName> known=new HashSet<>();
+        Set<String> packages=new HashSet<>(), multiple=new HashSet<>(), nativeApps=new HashSet<>();
+        for (ComponentName id:apps.keySet()) if (!packages.add(id.getPackageName())) multiple.add(id.getPackageName());
+        for (List<Object> group:lists) if (group!=all) for (Object obj:group) {
+            ComponentName id=model.component(obj);
+            known.add(id);
+            if (obj.getClass()==item.getDeclaringClass() && !HOST.equals(id.getPackageName())) nativeApps.add(id.getPackageName());
+        }
+        List<Object> on=new ArrayList<>(enabled), off=new ArrayList<>(hidden);
+        for (Map.Entry<ComponentName,String> app:apps.entrySet()) {
+            ComponentName id=app.getKey();
+            // A native media/car service represents its sole launcher. Preserve
+            // every distinct launcher key in packages with multiple aliases.
+            if (known.contains(id) || (!multiple.contains(id.getPackageName()) && nativeApps.contains(id.getPackageName()))) continue;
+            Object row=model.make(id,app.getValue());
+            (Boolean.FALSE.equals(toggles.get(id.flattenToString()))?off:on).add(row);
+        }
+        int added=on.size()+off.size()-enabled.size()-hidden.size();
+        if (added==0) return 0;
+        if (!off.isEmpty() && divider==null) {
+            for (Field f:adapter.getClass().getDeclaredFields()) if (instance(f) && Modifier.isFinal(f.getType().getModifiers()) &&
+                    !f.getType().isPrimitive() && f.getType().getDeclaredFields().length==0 && f.getType().getDeclaredMethods().length==0) {
+                Object value=f.get(adapter);
+                if (value!=null && !all.contains(value)) { check(divider==null); divider=value; }
+            }
+            check(divider!=null);
+        }
+        sort(on,model,order);
+        sort(off,model,null);
+        List<Object> next=new ArrayList<>(all.subList(0,start));
+        next.addAll(on);
+        if (!off.isEmpty()) { next.add(divider); next.addAll(off); }
+        List<Object> oldAll=new ArrayList<>(all),oldOn=new ArrayList<>(enabled),oldOff=new ArrayList<>(hidden);
+        try {
+            replace(enabled,on); replace(hidden,off); replace(all,next);
+            notify.invoke(adapter);
+        } catch (Exception | LinkageError failure) {
+            replace(enabled,oldOn); replace(hidden,oldOff); replace(all,oldAll);
+            throw failure;
+        }
+        return added;
+    }
+    static void replace(List<Object> dest,List<Object> src) { dest.clear(); dest.addAll(src); }
+    @SuppressWarnings({"rawtypes","unchecked"})
+    private static void sort(List<Object> rows,Model model,Map<String,?> order) throws Exception {
+        final Map<Object,Integer> rank=new IdentityHashMap<>();
+        for (Object row:rows) {
+            ComponentName id=model.component(row);
+            Object value=order==null?null:order.get(id.flattenToString());
+            int n=value instanceof Integer ? (Integer)value : Integer.MAX_VALUE;
+            if (order==null && HOST.equals(id.getPackageName()) && id.getClassName().endsWith(".OEMExitService")) n=-2;
+            rank.put(row,n);
+        }
+        Collections.sort(rows,new Comparator<Object>() {
+            public int compare(Object a,Object b) {
+                int v=Integer.compare(rank.get(a),rank.get(b));
+                return v==0 ? ((Comparable)a).compareTo(b) : v;
+            }
+        });
+    }
+}

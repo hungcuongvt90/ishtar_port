@@ -1,0 +1,11 @@
+{
+  "package": "com.google.android.apps.photos",
+  "serial": "41da8b44",
+  "apks": {
+    "base.apk": "c376f7dc0e5ea35f97eddf50d2a605f7fc3eb8ad2f36bf14c0c42517329ebbe5",
+    "split_config.arm64_v8a.apk": "d2e3a54cd89d1fab897b255614c2b4074318161bcaafa5dabf590b0ad73a4b0d",
+    "split_config.en.apk": "ad29de364ba7afe948d010e51e66b8787589131de182721ad8f30a75e5adec89",
+    "split_config.xxxhdpi.apk": "ed294cb6979498583ed917e9a439840ee0ebb44cd889f9a41c4dec7d77eb190b"
+  },
+  "source": "User-authorized connected phone; APK hash matched before and after capture"
+}

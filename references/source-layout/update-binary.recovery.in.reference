@@ -1,0 +1,40 @@
+#!/sbin/sh
+# Skyward and Android recovery API 3. Install the stored R8 image set from
+# this seekable ZIP. The helper checks identity, snapshot state and every hash.
+OUTFD=$2
+ARCHIVE=$3
+say() {
+    if [ -n "$OUTFD" ]; then
+        printf 'ui_print %s\nui_print\n' "$1" >"/proc/self/fd/$OUTFD"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+fail() { say "Installation stopped - $1"; exit 1; }
+(set -o pipefail) 2>/dev/null || fail 'Recovery shell lacks pipefail'
+set -o pipefail
+[ -n "$ARCHIVE" ] && [ -f "$ARCHIVE" ] && [ -r "$ARCHIVE" ] || fail 'Missing seekable recovery ZIP'
+say '@TITLE@'
+work=/tmp/ishtar-r8-recovery
+mkdir -p "$work" || fail 'Cannot create temporary directory'
+raw_seek() { dd if="$ARCHIVE" bs=1048576 iflag=skip_bytes,count_bytes skip="$1" count="$2" 2>/dev/null; }
+raw_seek @HELPER_OFFSET@ @HELPER_SIZE@ > "$work/helper" || fail 'Cannot extract helper'
+actual=$(sha256sum "$work/helper") || fail 'Cannot hash helper'
+[ "${actual%% *}" = '@HELPER_HASH@' ] || fail 'Helper checksum mismatch'
+chmod 755 "$work/helper" || fail 'Cannot make helper executable'
+raw_seek @MANIFEST_OFFSET@ @MANIFEST_SIZE@ > /tmp/ishtar-r8-recovery/manifest || fail 'Cannot extract manifest'
+say 'Checking target-slot sizes and detached mappings. Images will be written to the slot opposite recovery.'
+for mode in write verify; do
+    "$work/helper" --mode "$mode" --zip "$ARCHIVE" --manifest "$work/manifest" || fail "$mode phase failed"
+done
+current=$(bootctl get-active-boot-slot) || fail 'Cannot read active slot after verification'
+case "$current" in
+    0) target=1; target_name=B ;;
+    1) target=0; target_name=A ;;
+    *) fail 'Invalid active slot after verification' ;;
+esac
+bootctl set-active-boot-slot "$target" || fail 'Cannot select the written opposite slot'
+selected=$(bootctl get-active-boot-slot) || fail 'Cannot verify selected slot'
+[ "$selected" = "$target" ] || fail 'The written opposite slot was not selected'
+say "All ColorOS image checks passed. Slot $target_name selected. Reboot was not performed."
+exit 0

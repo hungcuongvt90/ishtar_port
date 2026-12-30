@@ -1,0 +1,43 @@
+# Global R8 Skyward V15 for ishtar
+
+The [recovery ZIP](../patched/ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V15_PANEL_FOD.zip) contains 9,932,336,783 bytes. Its SHA-256 is `54667e6a4e392b56d4dfd11547ad9057cb468fc530d8ed131028196d40120422`.
+
+## Installation and checks
+
+Use Skyward Install from internal storage. The ZIP targets the opposite running slot. A read-only probe on the test phone reported B running and A as the target. Both slots share the logical system storage. Switching slots alone cannot roll back these changes. Keep the verified V14 archive and an independent data backup available. No wipe is requested.
+
+The installer should end with `OK write`, `OK verify` and `V15 verified. Slot A selected for next boot.` when starting on B. Stay in recovery if verification fails. The recovery log is at `/skyward/run/install-script.log`. After boot the expected SHA-256 of `/system/framework/services.jar` is `9c112ac80237851dac18298af0b7159c823251eff00c6509772caf5f47c2802f`.
+
+## Display
+
+The panel accepts managed sRGB and wide-gamut content. V15 preserves each ColorOS setting and maps its unsupported display mode to Android managed rendering. A separate transform applies the panel correction and saturation. The English labels depend on the Settings feature configuration.
+
+| ColorOS selector | Stored display mode | Saturation |
+| --- | --- | --- |
+| 10 | 301 | 1.00 |
+| 11 | 303 | 1.04 |
+| 12 | 307 | 1.10 |
+
+The test phone was set to selector 11. Its accepted correction is stored in `global ishtar_panel_rgb` as `925,955,1000`. The separate ColorOS temperature setting `system eyeprotect_rgb` was returned to `1000,1000,1000,0,0` to avoid applying the gains twice. The ZIP leaves panel gains unset on other phones. These values are a visual adjustment for one aging screen. No colorimeter measurement was made.
+
+With eye comfort off and the temperature slider neutral, each row of the active RGB matrix should sum to its corresponding gain, within rounding. Use `adb shell dumpsys SurfaceFlinger` to check the active transform and managed rendering in all three modes.
+
+## Fingerprint
+
+The [idle icon](../.ishtar-work/v15/probe/frame0.png) uses a dark translucent background and fingerprint ridges. The [capture frame](../.ishtar-work/v15/probe/frame1.png) stays white so the optical reader can illuminate the finger. The Goodix down and release callbacks control the change. An existing watchdog limits a missing release to 1.5 seconds. Test a real unlock, a retry and finger release after boot.
+
+## Validation and rebuilding
+
+The [97 host tests](../.ishtar-work/v15/test-final.log), [20 installer tests](../.ishtar-work/v15/tools-final.log), [Android rendering checks](../.ishtar-work/v15/probe.log) and [ART method checks](../.ishtar-work/v15/link/result.log) passed. The [system checks](../.ishtar-work/v15/system.log) validated the filesystem and signed descriptors. The [package audit](../.ishtar-work/v15/package.log) validated all 14 images. The only changed images from V14 are system and vbmeta_system. Hardware operation still requires a booted V15 phone.
+
+Use the [V14 build steps](V14.md) with the current sources and a fresh output directory. Replace the final packaging command with the following command.
+
+```sh
+python3 -B -u ishtar-port/skyward_v15.py patched/*V14_BOOTCTL_FOD.zip "$out" patched/ishtar-V15-rebuild.zip
+```
+
+## Separate OPPO Cloud app test
+
+The ROM still includes Global Block & Filter. The phone received OPPO's signed CN 17.35.0 as an ordinary app update. Both variants have the same signer, package name, version code and database version. Only CN declares the rule-sync page and service. Both include backup plugin 592. Global Cloud 11.0.32 and the account app stayed in place. The [module audit](../.ishtar-work/v15/cloud/modules.log) checks declared components only. It cannot confirm an account's server access.
+
+After unlocking Android, search Settings for **Sync block & filter rules to cloud**. If a conflict appears, **Apply cloud rules** replaces device rules with the cloud copy. Cancel if either copy must be preserved separately. No account region change, full backup or rule replacement was initiated during the test.

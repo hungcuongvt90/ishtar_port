@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='utf-8'?>
+<overlay>
+  <item target="style/PermissionGrantButton" value="@style/PermissionGrantButton" />
+  <item target="style/PermissionGrantButtonTop" value="@style/PermissionGrantButtonTop" />
+  <item target="style/PermissionGrantButtonMiddle" value="@style/PermissionGrantButtonMiddle" />
+  <item target="style/PermissionGrantButtonBottom" value="@style/PermissionGrantButtonBottom" />
+  <item target="style/PermissionGrantButtonExpressive" value="@style/PermissionGrantButtonExpressive" />
+  <item target="style/PermissionGrantButtonAllow" value="@style/PermissionGrantButtonAllow" />
+  <item target="style/PermissionGrantButtonAllowMaterial3" value="@style/PermissionGrantButtonAllowMaterial3" />
+  <item target="style/PermissionGrantButtonAllowExpressive" value="@style/PermissionGrantButtonAllowExpressive" />
+  <item target="style/PermissionGrantButtonAllowAll" value="@style/PermissionGrantButtonAllowAll" />
+  <item target="style/PermissionGrantButtonAllowAllMaterial3" value="@style/PermissionGrantButtonAllowAllMaterial3" />
+  <item target="style/PermissionGrantButtonAllowAllExpressive" value="@style/PermissionGrantButtonAllowAllExpressive" />
+  <item target="style/PermissionGrantButtonAllowForeground" value="@style/PermissionGrantButtonAllowForeground" />
+  <item target="style/PermissionGrantButtonAllowForegroundMaterial3" value="@style/PermissionGrantButtonAllowForegroundMaterial3" />
+  <item target="style/PermissionGrantButtonAllowForegroundExpressive" value="@style/PermissionGrantButtonAllowForegroundExpressive" />
+  <item target="style/PermissionGrantButtonAllowOneTime" value="@style/PermissionGrantButtonAllowOneTime" />
+  <item target="style/PermissionGrantButtonAllowOneTimeMaterial3" value="@style/PermissionGrantButtonAllowOneTimeMaterial3" />
+  <item target="style/PermissionGrantButtonAllowOneTimeExpressive" value="@style/PermissionGrantButtonAllowOneTimeExpressive" />
+  <item target="style/PermissionGrantButtonAllowSelected" value="@style/PermissionGrantButtonAllowSelected" />
+  <item target="style/PermissionGrantButtonAllowSelectedMaterial3" value="@style/PermissionGrantButtonAllowSelectedMaterial3" />
+  <item target="style/PermissionGrantButtonAllowSelectedExpressive" value="@style/PermissionGrantButtonAllowSelectedExpressive" />
+  <item target="style/PermissionGrantButtonDeny" value="@style/PermissionGrantButtonDeny" />
+  <item target="style/PermissionGrantButtonDenyMaterial3" value="@style/PermissionGrantButtonDenyMaterial3" />
+  <item target="style/PermissionGrantButtonDenyExpressive" value="@style/PermissionGrantButtonDenyExpressive" />
+  <item target="style/PermissionGrantButtonDontAllowMore" value="@style/PermissionGrantButtonDontAllowMore" />
+  <item target="style/PermissionGrantButtonDontAllowMoreMaterial3" value="@style/PermissionGrantButtonDontAllowMoreMaterial3" />
+  <item target="style/PermissionGrantButtonDontAllowMoreExpressive" value="@style/PermissionGrantButtonDontAllowMoreExpressive" />
+  <item target="style/PermissionGrantButtonNoUpgrade" value="@style/PermissionGrantButtonNoUpgrade" />
+  <item target="style/PermissionGrantButtonNoUpgradeMaterial3" value="@style/PermissionGrantButtonNoUpgradeMaterial3" />
+  <item target="style/PermissionGrantButtonNoUpgradeExpressive" value="@style/PermissionGrantButtonNoUpgradeExpressive" />
+  <item target="style/PermissionGrantButtonList" value="@style/PermissionGrantButtonList" />
+  <item target="style/PermissionGrantButtonListMaterial3" value="@style/PermissionGrantButtonListMaterial3" />
+  <item target="style/PermissionGrantButtonListExpressive" value="@style/PermissionGrantButtonListExpressive" />
+  <item target="style/PermissionGrantDialog" value="@style/PermissionGrantDialog" />
+  <item target="style/PermissionGrantDialogMaterial3" value="@style/PermissionGrantDialogMaterial3" />
+  <item target="style/PermissionGrantContent" value="@style/PermissionGrantContent" />
+  <item target="style/PermissionGrantTitleMessage" value="@style/PermissionGrantTitleMessage" />
+  <item target="style/PermissionGrantDetailMessage" value="@style/PermissionGrantDetailMessage" />
+  <item target="style/PermissionGrantTitleMessageExpressive" value="@style/PermissionGrantTitleMessageExpressive" />
+  <item target="style/PermissionGrantDetailMessageExpressive" value="@style/PermissionGrantDetailMessageExpressive" />
+  <item target="style/PermissionGrantSingleton" value="@style/PermissionGrantSingleton" />
+</overlay>

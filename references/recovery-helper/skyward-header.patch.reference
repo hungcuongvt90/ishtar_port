@@ -1,0 +1,357 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 749d0ff..5f515f4 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2560,6 +2560,7 @@ dependencies = [
+  "sha2 0.10.9",
+  "skyward-binder",
+  "skyward-block",
++ "skyward-sys",
+ ]
+ 
+ [[package]]
+diff --git a/crates/skyward-bootimg/src/image.rs b/crates/skyward-bootimg/src/image.rs
+index 49e5c0d..7cfe47a 100644
+--- a/crates/skyward-bootimg/src/image.rs
++++ b/crates/skyward-bootimg/src/image.rs
+@@ -5,6 +5,29 @@ use std::path::Path;
+ 
+ const PAGE: usize = 4096;
+ 
++/// Parse an Android boot header, allowing Xiaomi's version-4 form that
++/// declares the version-3 header length (1580) while retaining the v4
++/// signature-size field at byte 1580. The Android format's canonical v4
++/// length is 1584, which `abootimg-oxide` correctly requires for ordinary
++/// images. This narrow compatibility case is needed for ishtar's recovery
++/// partition and must not relax any other header validation.
++pub fn parse_header(bytes: &[u8]) -> Result<Header> {
++    const HEADER_SIZE_AT: usize = 20;
++    const HEADER_VERSION_AT: usize = 40;
++    let mut compatible;
++    let bytes = if bytes.starts_with(b"ANDROID!")
++        && bytes.get(HEADER_VERSION_AT..HEADER_VERSION_AT + 4).is_some_and(|b| u32::from_le_bytes(b.try_into().unwrap()) == 4)
++        && bytes.get(HEADER_SIZE_AT..HEADER_SIZE_AT + 4).is_some_and(|b| u32::from_le_bytes(b.try_into().unwrap()) == 1580)
++    {
++        compatible = bytes.to_vec();
++        compatible[HEADER_SIZE_AT..HEADER_SIZE_AT + 4].copy_from_slice(&1584u32.to_le_bytes());
++        &compatible
++    } else {
++        bytes
++    };
++    Header::parse(&mut Cursor::new(bytes)).context("header")
++}
++
+ /// A boot image with header version 3 or 4 (`boot`, `init_boot`, `recovery`)
+ /// split into its header, kernel and ramdisk.
+ pub struct BootImage {
+@@ -27,7 +50,7 @@ impl BootImage {
+     /// The image `bytes` hold, as a partition holds it: the image, then
+     /// whatever fills the partition after it.
+     pub fn parse(bytes: &[u8]) -> Result<Self> {
+-        let header = match Header::parse(&mut Cursor::new(bytes)).context("header")? {
++        let header = match parse_header(bytes)? {
+             Header::V3(h) => h,
+             Header::V0(h) => bail!("header version {} predates the ramdisk-only layout", h.header_version()),
+         };
+@@ -58,3 +81,29 @@ impl BootImage {
+ fn pad(out: &mut Vec<u8>) {
+     out.resize(out.len().div_ceil(PAGE) * PAGE, 0);
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use abootimg_oxide::OsVersionPatch;
++
++    #[test]
++    fn reads_ishtar_v4_header_declared_as_1580_bytes() {
++        let image = BootImage {
++            header: HeaderV3 {
++                kernel_size: 0,
++                ramdisk_size: 4,
++                osversionpatch: OsVersionPatch(0),
++                cmdline: Box::new([0; 1536]),
++                v4_signature_size: Some(0),
++            },
++            kernel: Vec::new(),
++            ramdisk: b"test".to_vec(),
++        };
++        let mut bytes = image.to_bytes().unwrap();
++        bytes[20..24].copy_from_slice(&1580u32.to_le_bytes());
++        let read = BootImage::parse(&bytes).unwrap();
++        assert_eq!(read.header.header_version(), 4);
++        assert_eq!(read.ramdisk, b"test");
++    }
++}
+diff --git a/crates/skyward-bootimg/src/lib.rs b/crates/skyward-bootimg/src/lib.rs
+index b35dff4..27952ec 100644
+--- a/crates/skyward-bootimg/src/lib.rs
++++ b/crates/skyward-bootimg/src/lib.rs
+@@ -5,5 +5,5 @@
+ mod image;
+ mod ramdisk;
+ 
+-pub use image::BootImage;
++pub use image::{BootImage, parse_header};
+ pub use ramdisk::{lz4_legacy, Entry, Ramdisk};
+diff --git a/crates/skyward-crypto/Cargo.toml b/crates/skyward-crypto/Cargo.toml
+index 23cb7b7..b2d5c5d 100644
+--- a/crates/skyward-crypto/Cargo.toml
++++ b/crates/skyward-crypto/Cargo.toml
+@@ -22,3 +22,4 @@ rusqlite = { version = "0.40.2", features = ["bundled"] }
+ 
+ [target.'cfg(target_os = "android")'.dependencies]
+ libc = { workspace = true }
++skyward-sys = { path = "../skyward-sys" }
+diff --git a/crates/skyward-crypto/src/data.rs b/crates/skyward-crypto/src/data.rs
+index 6bbdd1c..406b141 100644
+--- a/crates/skyward-crypto/src/data.rs
++++ b/crates/skyward-crypto/src/data.rs
+@@ -417,6 +417,45 @@ fn protector(user: u32) -> Result<crate::user::Protector> {
+ /// number itself.
+ const TYPED_SLOT: u32 = 100_000;
+ 
++/// Android's `gatekeeperd` (`kGsiUidOffset`) adds 1,000,000 to every slot
++/// when `ro.gsid.image_running=1` (DSU / GSI / ColorOS-on-ishtar compat).
++const GSI_UID_OFFSET: u32 = 1_000_000;
++
++/// Detect whether the installed system sets `ro.gsid.image_running=1` at boot
++/// so we try the matching Gatekeeper UID offset first without burning an extra
++/// attempt on the wrong slot.
++fn gsi_uid_offset() -> u32 {
++    if skyward_sys::prop("ro.gsid.image_running").as_deref() == Some("1") {
++        return GSI_UID_OFFSET;
++    }
++    for path in [
++        "/mnt/system/system/etc/ishtar-compat/ishtar-early.sh",
++        "/mnt/system/system/build.prop",
++    ] {
++        if let Ok(text) = std::fs::read_to_string(path) && crate::gsi::image_running(&text) {
++            return GSI_UID_OFFSET;
++        }
++    }
++    0
++}
++
++/// Verify a Gatekeeper slot with automatic fallback between standard UIDs and
++/// `kGsiUidOffset` (`+1_000_000`), preserving the primary error on failure and
++/// never retrying when the secure world is throttling attempts.
++fn verify_gatekeeper(gatekeeper: &Gatekeeper<'_>, base_slot: u32, enrolled: &[u8], password: &[u8]) -> Result<Token> {
++    let primary = gsi_uid_offset();
++    match gatekeeper.verify(primary + base_slot, enrolled, password) {
++        Ok(token) => Ok(token),
++        Err(first_err) => {
++            if first_err.to_string().contains("holding off") {
++                return Err(first_err);
++            }
++            let fallback = if primary == 0 { GSI_UID_OFFSET } else { 0 };
++            gatekeeper.verify(fallback + base_slot, enrolled, password).map_err(|_| first_err)
++        }
++    }
++}
++
+ /// What the phone calls the enrolment of a user's own secret, among the
+ /// blobs it keeps for that user.
+ const BLOBS: &str = "spblob";
+@@ -516,7 +555,9 @@ fn open_user_files(service: &KeyMint, user: u32, credential: Option<&[u8]>, owne
+         // it will use that key.
+         (Bound::Secdiscardable(secdiscardable), Some(lock)) => {
+             let (binder, hardware) = (Binder::open()?, Binder::hardware()?);
+-            let note = Gatekeeper::open(&binder, &hardware)?.verify(
++            let gatekeeper = Gatekeeper::open(&binder, &hardware)?;
++            let note = verify_gatekeeper(
++                &gatekeeper,
+                 TYPED_SLOT + user,
+                 &lock.enrolled,
+                 &crate::user::gatekeeper_password(&stretched),
+@@ -576,7 +617,7 @@ fn secret_note(user: u32, synthetic_password: &[u8]) -> Result<Note> {
+     let (binder, hardware) = (Binder::open()?, Binder::hardware()?);
+     let password = crate::user::secret_gatekeeper_password(synthetic_password);
+     let asked = Gatekeeper::open(&binder, &hardware)
+-        .and_then(|gatekeeper| gatekeeper.verify(user, &enrolled, &password))
++        .and_then(|gatekeeper| verify_gatekeeper(&gatekeeper, user, &enrolled, &password))
+         .with_context(|| format!("have the secure world check the secret behind user {user}'s credential"));
+     Ok(match asked {
+         Ok(token) => Note { token: Some(token), refused: None },
+diff --git a/crates/skyward-crypto/src/lib.rs b/crates/skyward-crypto/src/lib.rs
+index 9a6b46f..04305f1 100644
+--- a/crates/skyward-crypto/src/lib.rs
++++ b/crates/skyward-crypto/src/lib.rs
+@@ -1,6 +1,7 @@
+ pub mod encryption;
+ pub mod fscrypt;
+ pub mod gatekeeper;
++mod gsi;
+ pub mod keystore;
+ pub mod locksettings;
+ pub mod sharedsecret;
+diff --git a/crates/skyward-info/src/lib.rs b/crates/skyward-info/src/lib.rs
+index 59993e5..5ec11b5 100644
+--- a/crates/skyward-info/src/lib.rs
++++ b/crates/skyward-info/src/lib.rs
+@@ -299,6 +299,16 @@ pub fn installed_props(slot: Slot) -> Result<HashMap<String, String>> {
+                 .with_context(|| format!("read {}", path.display()))?;
+         }
+     }
++    // ColorOS / Oplus ROMs fold `my_manifest/build.prop` inside `system` and
++    // override `ro.vendor.build.security_patch` / `ro.build.version.release`
++    // after vendor & product are loaded.
++    if let Some(sys) = parts.iter().find(|m| base(m) == "system") {
++        let manifest = sys.mount_point.join("my_manifest/build.prop");
++        if manifest.is_file() {
++            rsproperties::load_properties_from_file(&manifest, None, "u:r:init:s0", &mut props)
++                .with_context(|| format!("read {}", manifest.display()))?;
++        }
++    }
+     Ok(props)
+ }
+ 
+diff --git a/crates/skyward-install/Cargo.toml b/crates/skyward-install/Cargo.toml
+index 276bb3e..0911eaf 100644
+--- a/crates/skyward-install/Cargo.toml
++++ b/crates/skyward-install/Cargo.toml
+@@ -22,6 +22,7 @@ rsa = "0.9.10"
+ sha1 = { version = "0.10.7", features = ["oid"] }
+ sha2 = { version = "0.10.9", features = ["oid"] }
+ skyward-block = { path = "../skyward-block" }
++skyward-bootimg = { path = "../skyward-bootimg" }
+ skyward-config = { path = "../skyward-config" }
+ skyward-info = { path = "../skyward-info" }
+ skyward-lp = { path = "../skyward-lp" }
+@@ -34,5 +35,4 @@ zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2
+ zstd = { version = "0.14.3", default-features = false }
+ 
+ [dev-dependencies]
+-skyward-bootimg = { path = "../skyward-bootimg" }
+ tempfile = "3.27.0"
+diff --git a/crates/skyward-install/src/image.rs b/crates/skyward-install/src/image.rs
+index a5a2a83..698560d 100644
+--- a/crates/skyward-install/src/image.rs
++++ b/crates/skyward-install/src/image.rs
+@@ -5,7 +5,7 @@
+ 
+ use abootimg_oxide::binrw::io::Cursor;
+ use abootimg_oxide::binrw::BinRead;
+-use abootimg_oxide::{Header, VendorHeader};
++use abootimg_oxide::VendorHeader;
+ use android_sparse_image::{ChunkHeader, ChunkType, FileHeader, CHUNK_HEADER_BYTES_LEN, FILE_HEADER_BYTES_LEN, HEADER_MAGIC};
+ use anyhow::{bail, ensure, Context, Result};
+ use sha2::{Digest, Sha256};
+@@ -301,7 +301,7 @@ pub fn open<R: Read + Seek>(file: &mut R, len: u64) -> Result<Image> {
+ /// and for a boot image its ramdisk.
+ pub fn detect<R: Read + Seek>(file: &mut R, head: &[u8]) -> Result<ImageKind> {
+     if head.starts_with(BOOT_MAGIC) {
+-        let header = Header::parse(&mut Cursor::new(head)).context("read the boot image header")?;
++        let header = skyward_bootimg::parse_header(head).context("read the boot image header")?;
+         let kernel = header.kernel_size() > 0;
+         let ramdisk = match header.ramdisk_size() {
+             0 => Ramdisk::None,
+@@ -390,7 +390,7 @@ pub fn device_config<R: Read + Seek>(file: &mut R) -> Result<Option<Vec<u8>>> {
+     if !head.starts_with(BOOT_MAGIC) {
+         return Ok(None);
+     }
+-    let header = Header::parse(&mut Cursor::new(&head)).context("read the boot image header")?;
++    let header = skyward_bootimg::parse_header(&head).context("read the boot image header")?;
+     if header.ramdisk_size() == 0 {
+         return Ok(None);
+     }
+@@ -612,7 +612,7 @@ pub(crate) use skyward_block::drop_cache;
+ #[cfg(test)]
+ pub(crate) mod samples {
+     use super::*;
+-    use abootimg_oxide::{HeaderV3, OsVersionPatch};
++    use abootimg_oxide::{Header, HeaderV3, OsVersionPatch};
+ 
+     /// A version 4 boot image with a kernel of `kernel` bytes and `ramdisk`
+     /// as its ramdisk, each padded to the page.
+@@ -707,6 +707,14 @@ mod tests {
+         assert!(kind_of(b"ANDROID!").is_err());
+     }
+ 
++    #[test]
++    fn ishtar_v4_recovery_with_1580_byte_declared_header_is_recognized() {
++        let mut image = boot_image(0, &lz4_legacy(&archive(&["init", "system/bin/recovery"])));
++        assert_eq!(u32::from_le_bytes(image[40..44].try_into().unwrap()), 4);
++        image[20..24].copy_from_slice(&1580u32.to_le_bytes());
++        assert_eq!(kind_of(&image).unwrap(), ImageKind::Boot { kernel: false, ramdisk: Ramdisk::Recovery });
++    }
++
+     #[test]
+     fn skyward_is_told_from_the_stock_recovery_it_is_packed_on() {
+         assert!(is_skyward(&mut Cursor::new(recovery(true))).unwrap());
+diff --git a/crates/skyward-pack/src/main.rs b/crates/skyward-pack/src/main.rs
+index 29acb88..16621ad 100644
+--- a/crates/skyward-pack/src/main.rs
++++ b/crates/skyward-pack/src/main.rs
+@@ -85,6 +85,16 @@ enum Cmd {
+         #[arg(long)]
+         out: Option<PathBuf>,
+     },
++    /// Replace `system/bin/recovery` inside an existing Skyward recovery image
++    /// and re-emit the partition image with a fresh unsigned AVB footer.
++    PatchRecovery {
++        #[arg(long)]
++        base: PathBuf,
++        #[arg(long)]
++        binary: PathBuf,
++        #[arg(long)]
++        out: PathBuf,
++    },
+     /// Take what a device's own partitions say of the programs they carry
+     /// out of its stock build's full update package on its server: the
+     /// init scripts, the service descriptions, the accounts and the build
+@@ -186,6 +196,17 @@ fn main() -> Result<()> {
+                 None => Ok(()),
+             }
+         }
++        Cmd::PatchRecovery { base, binary, out } => {
++            let size = partition_size(&base)?;
++            let mut img = BootImage::read(&base)?;
++            let mut rd = Ramdisk::decode(&img.ramdisk)?;
++            rd.replace(paths::RECOVERY, std::fs::read(&binary).with_context(|| format!("read {}", binary.display()))?)?;
++            img.ramdisk = rd.encode()?;
++            let bytes = img.to_bytes()?;
++            let rollback_index = avb::stock_rollback_index(&std::fs::read(&base).with_context(|| format!("read {}", base.display()))?)
++                .with_context(|| format!("{} has no vbmeta image the rollback index is read of", base.display()))?;
++            write(&out, &img, &avb::footed(&bytes, "recovery", size, &Sha256::digest(&bytes), rollback_index)?)
++        }
+         Cmd::Described { config, partitions, out } => {
+             let stock = skyward_config::DeviceConfig::load(&config)?.stock.with_context(|| format!("{} names no stock build", config.display()))?;
+             let partitions = if partitions.is_empty() { skyward_programs::phone::PARTITIONS.map(str::to_string).to_vec() } else { partitions };
+diff --git a/crates/skyward-crypto/src/gsi.rs b/crates/skyward-crypto/src/gsi.rs
+new file mode 100644
+index 0000000..bdb8c64
+--- /dev/null
++++ b/crates/skyward-crypto/src/gsi.rs
+@@ -0,0 +1,31 @@
++/// Whether a system property file or init command explicitly enables GSI
++/// mode. Comments and a value of zero do not select the alternate Gatekeeper
++/// UID range.
++#[cfg_attr(not(target_os = "android"), allow(dead_code))]
++pub(crate) fn image_running(text: &str) -> bool {
++    text.lines().any(|line| {
++        let line = line.trim();
++        if line.is_empty() || line.starts_with('#') {
++            return false;
++        }
++        if let Some((name, value)) = line.split_once('=') {
++            return name.trim() == "ro.gsid.image_running" && value.trim() == "1";
++        }
++        let fields = line.split_whitespace().collect::<Vec<_>>();
++        fields.as_slice() == ["setprop", "ro.gsid.image_running", "1"]
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::image_running;
++
++    #[test]
++    fn only_an_explicit_enabled_property_selects_the_gsi_uid_range() {
++        assert!(image_running("ro.gsid.image_running=1\n"));
++        assert!(image_running("on boot\n    setprop ro.gsid.image_running 1\n"));
++        assert!(!image_running("# ro.gsid.image_running=1\nro.gsid.image_running=0\n"));
++        assert!(!image_running("ro.gsid.image_running=10\n"));
++        assert!(!image_running("setprop ro.gsid.image_running 0\n"));
++    }
++}

@@ -1,0 +1,76 @@
+#!/sbin/sh
+# Custom recovery only. No format, reboot, raw misc or bootloader writes.
+OUTFD=$2
+ARCHIVE=$3
+say() {
+    if [ -n "$OUTFD" ]; then
+        printf 'ui_print %s\nui_print\n' "$1" >"/proc/self/fd/$OUTFD"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+fail() { say "Installation stopped - $1"; exit 1; }
+(set -o pipefail) 2>/dev/null || fail 'Recovery shell lacks pipefail'
+set -o pipefail
+byname=/dev/block/by-name
+[ -b "$byname/super" ] || byname=/dev/block/bootdevice/by-name
+say '@TITLE@ for Xiaomi 13 Ultra (ishtar) - test build'
+[ "$(getprop ro.product.device)" = ishtar ] || fail 'Wrong device'
+[ "$(getprop ro.boot.vbmeta.device_state)" = unlocked ] || fail 'Bootloader must already be unlocked'
+for tool in bootctl sha256sum stat blockdev dd head sync readlink; do
+    command -v "$tool" >/dev/null 2>&1 || fail "Missing $tool. Use the supplied fastboot updater."
+done
+active=$(bootctl get-active-boot-slot) || fail 'Cannot read next boot slot'
+case "$active" in 0|1) ;; *) fail 'Invalid active slot' ;; esac
+[ "$(bootctl get-number-slots)" = 2 ] || fail 'Expected two slots'
+merge=$(bootctl get-snapshot-merge-status) || fail 'Cannot verify OTA state'
+case "$merge" in NONE|none) ;; *) fail "Pending or unknown OTA state $merge" ;; esac
+[ -f "$ARCHIVE" ] && [ -r "$ARCHIVE" ] || fail 'Use a local seekable ZIP'
+[ "$(stat -c %s "$ARCHIVE")" = '@LENGTH@' ] || fail 'Wrong or truncated ZIP'
+read_image() {
+    dd if="$ARCHIVE" bs=1048576 iflag=skip_bytes,count_bytes skip="$1" count="$2" 2>/dev/null
+}
+check_digest() {
+    actual=$(sha256sum) || return 1
+    [ "${actual%% *}" = "$1" ]
+}
+check_target() {
+    block="$byname/$1"
+    [ -b "$block" ] && [ -w "$block" ] || fail "Target unavailable $1"
+    size=$(blockdev --getsize64 "$block") || fail "Cannot read size of $1"
+    [ "$size" -ge "$2" ] || fail "Target too small $1"
+    if [ "$1" = super ]; then
+        [ "$size" = "$2" ] || fail 'Unexpected super capacity'
+        real=$(readlink -f "$block") || fail 'Cannot resolve super'
+        holders="/sys/class/block/${real##*/}/holders"
+        [ -r "$holders" ] && [ -d "$holders" ] || fail 'Cannot check super holders'
+        for parent in "$holders/"*; do
+            [ ! -e "$parent" ] || fail 'Logical partitions mapped. Use bootloader fastboot.'
+        done
+    fi
+}
+process() {
+    case "$phase" in
+        preflight) check_target "$1" "$3" ;;
+        source)
+            say "Checking $1"
+            read_image "$2" "$3" | check_digest "$4" || fail "Bad source for $1"
+            ;;
+        flash)
+            say "Writing and reading back $1"
+            read_image "$2" "$3" | dd of="$byname/$1" bs=1048576 conv=fsync 2>/dev/null || fail "Write failed for $1"
+            sync || fail 'Sync failed'
+            head -c "$3" "$byname/$1" | check_digest "$4" || fail "Readback failed for $1"
+            ;;
+    esac
+}
+for phase in preflight source flash; do
+@TABLE@
+done
+bootctl set-active-boot-slot 0 || fail 'Cannot activate A'
+active=$(bootctl get-active-boot-slot) || fail 'Unable to read selected slot'
+[ "$active" = 0 ] || fail 'A was not selected'
+bootable=$(bootctl is-slot-bootable 0) || fail 'A is unbootable'
+[ "$bootable" = 1 ] || fail 'Unable to verify slot A bootability'
+say 'All image readbacks passed. Slot A selected. No data format or reboot performed.'
+exit 0

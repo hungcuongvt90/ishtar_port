@@ -1,0 +1,84 @@
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
+import com.android.tools.smali.dexlib2.iface.*;
+import com.android.tools.smali.dexlib2.iface.instruction.*;
+import com.android.tools.smali.dexlib2.iface.reference.*;
+import com.android.tools.smali.dexlib2.iface.value.IntEncodedValue;
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+
+/** Read-only inventory of sensor requests and selected DEX methods. */
+public final class SensorCallAudit {
+    static String text(Instruction i) {
+        StringBuilder s=new StringBuilder(i.getOpcode().name());
+        if (i instanceof FiveRegisterInstruction) {
+            FiveRegisterInstruction r=(FiveRegisterInstruction)i;
+            int[] a={r.getRegisterC(),r.getRegisterD(),r.getRegisterE(),r.getRegisterF(),r.getRegisterG()};
+            for(int n=0;n<r.getRegisterCount();n++)s.append(" v").append(a[n]);
+        } else if(i instanceof RegisterRangeInstruction) {
+            RegisterRangeInstruction r=(RegisterRangeInstruction)i;
+            s.append(" v").append(r.getStartRegister()).append(" count=").append(r.getRegisterCount());
+        } else {
+            if(i instanceof OneRegisterInstruction)s.append(" v").append(((OneRegisterInstruction)i).getRegisterA());
+            if(i instanceof TwoRegisterInstruction)s.append(" v").append(((TwoRegisterInstruction)i).getRegisterB());
+            if(i instanceof ThreeRegisterInstruction)s.append(" v").append(((ThreeRegisterInstruction)i).getRegisterC());
+        }
+        if(i instanceof NarrowLiteralInstruction)s.append(" #").append(((NarrowLiteralInstruction)i).getNarrowLiteral());
+        if(i instanceof ReferenceInstruction)s.append(" ").append(((ReferenceInstruction)i).getReference());
+        if(i instanceof OffsetInstruction)s.append(" offset=").append(((OffsetInstruction)i).getCodeOffset());
+        return s.toString();
+    }
+    public static void main(String[] args)throws Exception {
+        String filter=System.getProperty("dump","");
+        for(String file:args)try(ZipFile z=new ZipFile(file)) {
+            Enumeration<? extends ZipEntry> entries=z.entries();
+            while(entries.hasMoreElements()) {
+                ZipEntry entry=entries.nextElement();
+                if(!entry.getName().matches("classes[0-9]*[.]dex"))continue;
+                DexFile dex;
+                try(InputStream in=new BufferedInputStream(z.getInputStream(entry))){dex=DexBackedDexFile.fromInputStream(null,in);}
+                Map<String,Integer> fields=new HashMap<>();
+                for(ClassDef c:dex.getClasses())for(Field f:c.getFields()) {
+                    if(f.getInitialValue() instanceof IntEncodedValue) {
+                        int v=((IntEncodedValue)f.getInitialValue()).getValue();fields.put(f.toString(),v);
+                        if(v>=65536 && v<40000000 && (f.getName().contains("SENSOR") || (v>=33171000 && v<33172000)))
+                            System.out.println("FIELD|"+file+"|"+f+"|"+v);
+                    }
+                }
+                for(ClassDef c:dex.getClasses())for(Method m:c.getMethods()) {
+                    if(m.getImplementation()==null)continue;
+                    boolean dump=!filter.isEmpty() && m.toString().contains(filter);
+                    if(dump)System.out.println("METHOD|"+file+"|"+entry.getName()+"|"+m+"|registers="+m.getImplementation().getRegisterCount());
+                    Map<Integer,Integer> values=new HashMap<>();
+                    ArrayDeque<String> recent=new ArrayDeque<>();int address=0;
+                    for(Instruction ins:m.getImplementation().getInstructions()) {
+                        String line=address+" "+text(ins);
+                        if(dump)System.out.println(line);
+                        String op=ins.getOpcode().name();
+                        if(op.startsWith("CONST") && ins instanceof NarrowLiteralInstruction && ins instanceof OneRegisterInstruction)
+                            values.put(((OneRegisterInstruction)ins).getRegisterA(),((NarrowLiteralInstruction)ins).getNarrowLiteral());
+                        else if(op.startsWith("MOVE") && !op.startsWith("MOVE_RESULT") && ins instanceof TwoRegisterInstruction) {
+                            TwoRegisterInstruction r=(TwoRegisterInstruction)ins;values.put(r.getRegisterA(),values.get(r.getRegisterB()));
+                        } else if(op.startsWith("SGET") && ins instanceof ReferenceInstruction && ins instanceof OneRegisterInstruction)
+                            values.put(((OneRegisterInstruction)ins).getRegisterA(),fields.get(((ReferenceInstruction)ins).getReference().toString()));
+                        else if(ins.getOpcode().setsRegister() && ins instanceof OneRegisterInstruction)
+                            values.remove(((OneRegisterInstruction)ins).getRegisterA());
+                        if(ins instanceof ReferenceInstruction) {
+                            Reference ref=((ReferenceInstruction)ins).getReference();
+                            if(ref instanceof MethodReference) {
+                                MethodReference target=(MethodReference)ref;
+                                if(target.getDefiningClass().contains("SensorManager") && Set.of("getDefaultSensor","getSensorList","getDynamicSensorList").contains(target.getName())) {
+                                    int arg=-1;
+                                    if(ins instanceof FiveRegisterInstruction)arg=((FiveRegisterInstruction)ins).getRegisterD();
+                                    if(ins instanceof RegisterRangeInstruction)arg=((RegisterRangeInstruction)ins).getStartRegister()+1;
+                                    System.out.println("CALL|"+file+"|"+m+"|"+target+"|type="+values.get(arg)+"|"+String.join(" ~~ ",recent)+" ~~ "+line);
+                                }
+                            }
+                        }
+                        recent.add(line);if(recent.size()>9)recent.remove();address+=ins.getCodeUnits();
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name="ishtar-recovery-helper"
+version="0.2.0"
+edition="2024"
+[dependencies]
+anyhow="1.0.100"
+libc="0.2.175"
+prost="0.14.4"
+sha2="0.10.9"
+zerocopy={version="0.8.63",features=["derive"]}

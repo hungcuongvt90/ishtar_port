@@ -1,0 +1,137 @@
+package android.app;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/**
+ * Force Android Auto parking state to CAR_PARKED inside the gearhead process
+ * and keep it forced. This unlocks video playback on the front display while
+ * navigation runs in the background.
+ *
+ * Discovery is by class/field names only (no ordinals, no method bodies), so
+ * APK updates that keep the same class surface do not break the hook. A
+ * Handler-based periodic re-force loop makes it durable against the head
+ * unit pushing fresh moving/gear updates.
+ *
+ * Attach hook: Activity.onPostCreate (patched into framework.jar by the
+ * IshtarV16 DEX editor, retained through V17/V18). Runs once per process.
+ */
+public final class IshtarAutoUnlock {
+    private static final String TAG = "IshtarAutoUnlock";
+    private static final String HOST = "com.google.android.projection.gearhead";
+    private static final long REFORCE_MS = 2000L;
+
+    private static volatile boolean sInstalled = false;
+
+    public static void attach(Activity a) {
+        if (sInstalled) return;
+        String pkg = a.getPackageName();
+        String proc = Application.getProcessName();
+        if (!HOST.equals(pkg)) return;
+        boolean inGearhead = HOST.equals(proc)
+                || (HOST + ":projection").equals(proc)
+                || (HOST + ":car").equals(proc);
+        if (!inGearhead) return;
+
+        try {
+            sInstalled = true;
+            final Context ctx = a.getApplicationContext();
+            forceParked(ctx);
+            final Handler h = new Handler(Looper.getMainLooper());
+            h.postDelayed(new Runnable() {
+                public void run() {
+                    try { forceParked(ctx); } catch (Throwable ignored) { }
+                    h.postDelayed(this, REFORCE_MS);
+                }
+            }, REFORCE_MS);
+            Log.i(TAG, "AA parking force installed (durable)");
+        } catch (RuntimeException | LinkageError e) {
+            Log.w(TAG, "auto-unlock attach failed: " + e.getClass().getSimpleName());
+            sInstalled = false;
+        }
+    }
+
+    private static void forceParked(Context ctx) {
+        ClassLoader cl = ctx.getClassLoader();
+        Object mlh = resolveMlh(cl);
+        if (mlh == null) return;
+        Object ew = emitter(mlh);
+        if (ew == null) return;
+
+        try {
+            Class<?> mlb = cl.loadClass("mlb");
+            Object parked = null;
+            for (Object c : mlb.getEnumConstants()) {
+                if ("CAR_PARKED".equals(c.toString())) { parked = c; break; }
+            }
+            if (parked == null) return;
+
+            Field hf = ew.getClass().getDeclaredField("h"); hf.setAccessible(true);
+            Field if_ = ew.getClass().getDeclaredField("i"); if_.setAccessible(true);
+            Field jf = ew.getClass().getDeclaredField("j"); jf.setAccessible(true);
+
+            hf.set(ew, parked);
+            if_.setBoolean(ew, true);
+            jf.setInt(ew, -1);
+
+            // Publish via ewi.m(Object) — the setValue/notify path.
+            Class<?> sup = ew.getClass().getSuperclass();
+            if (sup != null) {
+                for (Method md : sup.getDeclaredMethods()) {
+                    if ("m".equals(md.getName()) && md.getParameterTypes().length == 1
+                            && md.getReturnType().equals(void.class)) {
+                        md.setAccessible(true);
+                        md.invoke(ew, Boolean.TRUE);
+                        break;
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+    }
+
+    private static Object resolveMlh(ClassLoader cl) {
+        try {
+            Class<?> noa = cl.loadClass("noa");
+            Field af = noa.getDeclaredField("a");
+            af.setAccessible(true);
+            Object inst = af.get(null);
+            if (inst == null) return null;
+            Method b = noa.getMethod("b", Class.class);
+            return b.invoke(inst, cl.loadClass("mlh"));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static Object emitter(Object mlh) {
+        try {
+            Field b = mlh.getClass().getDeclaredField("b");
+            b.setAccessible(true);
+            Object v = b.get(mlh);
+            if (v != null) return v;
+        } catch (ReflectiveOperationException ignored) { }
+        try {
+            Field c = mlh.getClass().getDeclaredField("c");
+            c.setAccessible(true);
+            return c.get(mlh);
+        } catch (ReflectiveOperationException ignored) {
+            return null;
+        }
+    }
+
+    /** Hook called from ApplicationPackageManager.getApplicationInfo: make
+     *  every queried app appear eligible by downgrading its category. */
+    public static ApplicationInfo downgradeCategory(ApplicationInfo ai) {
+        if (ai != null && ai.category != ApplicationInfo.CATEGORY_GAME) {
+            ai.category = ApplicationInfo.CATEGORY_GAME;
+        }
+        return ai;
+    }
+}

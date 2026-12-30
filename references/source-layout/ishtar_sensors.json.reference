@@ -1,0 +1,618 @@
+[
+  {
+    "type": 32,
+    "string_type": "android.sensor.dynamic_sensor_meta",
+    "name": "Dynamic Sensor Manager",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 1,
+    "string_type": "android.sensor.accelerometer",
+    "name": "bmi26x Accelerometer Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 2,
+    "string_type": "android.sensor.magnetic_field",
+    "name": "ak0991x Magnetometer Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 3,
+    "string_type": "android.sensor.orientation",
+    "name": "orientation  Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 4,
+    "string_type": "android.sensor.gyroscope",
+    "name": "bmi26x Gyroscope Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 5,
+    "string_type": "android.sensor.light",
+    "name": "TCS3720ALSPRX Ambient Light Sensor Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 5,
+    "string_type": "android.sensor.light",
+    "name": "TCS3720ALSPRX Ambient Light Sensor Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 6,
+    "string_type": "android.sensor.pressure",
+    "name": "bosch_bmp5 Pressure Sensor Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 8,
+    "string_type": "android.sensor.proximity",
+    "name": "proximity Proximity Sensor Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 8,
+    "string_type": "android.sensor.proximity",
+    "name": "proximity Proximity Sensor Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 9,
+    "string_type": "android.sensor.gravity",
+    "name": "gravity  Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 10,
+    "string_type": "android.sensor.linear_acceleration",
+    "name": "linear_acceleration",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 11,
+    "string_type": "android.sensor.rotation_vector",
+    "name": "rotation vector  Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 14,
+    "string_type": "android.sensor.magnetic_field_uncalibrated",
+    "name": "ak0991x Magnetometer-Uncalibrated Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 15,
+    "string_type": "android.sensor.game_rotation_vector",
+    "name": "Game Rotation Vector  Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 16,
+    "string_type": "android.sensor.gyroscope_uncalibrated",
+    "name": "bmi26x Gyroscope-Uncalibrated Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 17,
+    "string_type": "android.sensor.significant_motion",
+    "name": "sns_smd  Wakeup",
+    "wakeup": true,
+    "mode": 2
+  },
+  {
+    "type": 18,
+    "string_type": "android.sensor.step_detector",
+    "name": "step_detector  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 18,
+    "string_type": "android.sensor.step_detector",
+    "name": "step_detector  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 19,
+    "string_type": "android.sensor.step_counter",
+    "name": "step_counter  Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 19,
+    "string_type": "android.sensor.step_counter",
+    "name": "step_counter  Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 20,
+    "string_type": "android.sensor.geomagnetic_rotation_vector",
+    "name": "sns_geomag_rv  Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 22,
+    "string_type": "android.sensor.tilt_detector",
+    "name": "ccd_tilt  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 27,
+    "string_type": "android.sensor.device_orientation",
+    "name": "device_orient  Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 27,
+    "string_type": "android.sensor.device_orientation",
+    "name": "device_orient  Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 29,
+    "string_type": "android.sensor.stationary_detect",
+    "name": "stationary_detect",
+    "wakeup": false,
+    "mode": 2
+  },
+  {
+    "type": 29,
+    "string_type": "android.sensor.stationary_detect",
+    "name": "stationary_detect_wakeup",
+    "wakeup": true,
+    "mode": 2
+  },
+  {
+    "type": 30,
+    "string_type": "android.sensor.motion_detect",
+    "name": "motion_detect",
+    "wakeup": false,
+    "mode": 2
+  },
+  {
+    "type": 30,
+    "string_type": "android.sensor.motion_detect",
+    "name": "motion_detect_wakeup",
+    "wakeup": true,
+    "mode": 2
+  },
+  {
+    "type": 35,
+    "string_type": "android.sensor.accelerometer_uncalibrated",
+    "name": "bmi26x Accelerometer-Uncalibrated Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 33171005,
+    "string_type": "xiaomi.sensor.proxmity.factory",
+    "name": "TCS3720ALSPRX Proximity Sensor Strm Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 33171006,
+    "string_type": "xiaomi.sensor.pressure.factory",
+    "name": "bosch_bmp5 Pressure_strm Sensor Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 33171007,
+    "string_type": "xiaomi.sensor.ambientlight.factory",
+    "name": "TCS3720ALSPRX Ambient Light Sensor Strm Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 33171027,
+    "string_type": "xiaomi.sensor.nonui",
+    "name": "NonUi  Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171027,
+    "string_type": "xiaomi.sensor.nonui",
+    "name": "NonUi  Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171029,
+    "string_type": "xiaomi.sensor.aod",
+    "name": "Aod  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171030,
+    "string_type": "xiaomi.sensor.fod_detector",
+    "name": "fod_detector  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171032,
+    "string_type": "xiaomi.sensor.3d_signature",
+    "name": "3d_signature  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171032,
+    "string_type": "xiaomi.sensor.3d_signature",
+    "name": "3d_signature  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171034,
+    "string_type": "qti.sensor.pedometer_minute",
+    "name": "Elevator  Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171036,
+    "string_type": "xiaomi.sensor.pickup",
+    "name": "pickup  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171036,
+    "string_type": "xiaomi.sensor.pickup",
+    "name": "pickup  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171037,
+    "string_type": "xiaomi.sensor.screen_down",
+    "name": "screen_down  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171037,
+    "string_type": "xiaomi.sensor.screen_down",
+    "name": "screen_down  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171038,
+    "string_type": "xiaomi.sensor.knuckle",
+    "name": "knuckle  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171038,
+    "string_type": "xiaomi.sensor.knuckle",
+    "name": "knuckle  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171039,
+    "string_type": "xiaomi.sensor.oem13",
+    "name": "oem13_light_smd  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171041,
+    "string_type": "xiaomi.sensor.treadmill",
+    "name": "oem_treadmill  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171041,
+    "string_type": "xiaomi.sensor.treadmill",
+    "name": "oem_treadmill  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171045,
+    "string_type": "xiaomi.sensor.dbtap",
+    "name": "dbtap_v2  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171045,
+    "string_type": "xiaomi.sensor.dbtap",
+    "name": "dbtap_v2  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171046,
+    "string_type": "xiaomi.sensor.oem_shkcam",
+    "name": "oem_shkcam  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171046,
+    "string_type": "xiaomi.sensor.oem_shkcam",
+    "name": "oem_shkcam  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171055,
+    "string_type": "xiaomi.sensor.back_lux",
+    "name": "tcs3408 back ambient  Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171055,
+    "string_type": "xiaomi.sensor.back_lux",
+    "name": "tcs3408 back ambient  Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171056,
+    "string_type": "xiaomi.sensor.flicker",
+    "name": "tcs3408 FLICKER Sensor Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171056,
+    "string_type": "xiaomi.sensor.flicker",
+    "name": "tcs3408 FLICKER Sensor Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171057,
+    "string_type": "xiaomi.sensor.back_cct_strm",
+    "name": "tcs3408 back CCT stream  Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 33171058,
+    "string_type": "xiaomi.sensor.back_cct",
+    "name": "tcs3408 back CCT  Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171058,
+    "string_type": "xiaomi.sensor.back_cct",
+    "name": "tcs3408 back CCT  Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171070,
+    "string_type": "xiaomi.sensor.har",
+    "name": "har",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171070,
+    "string_type": "xiaomi.sensor.har",
+    "name": "har_wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171085,
+    "string_type": "xiaomi.sensor.back_lux_strm",
+    "name": "tcs3408 back ambient stream  Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 33171088,
+    "string_type": "xiaomi.sensor.front_cct",
+    "name": "TCS3720ALSPRX Cct Sensor Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171088,
+    "string_type": "xiaomi.sensor.front_cct",
+    "name": "TCS3720ALSPRX Cct Sensor Wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171089,
+    "string_type": "xiaomi.sensor.front_cct_strm",
+    "name": "TCS3720ALSPRX Cct Sensor Strm Non-wakeup",
+    "wakeup": false,
+    "mode": 0
+  },
+  {
+    "type": 33171090,
+    "string_type": "xiaomi.sensor.activity_recognition",
+    "name": "activity_recognition  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171090,
+    "string_type": "xiaomi.sensor.activity_recognition",
+    "name": "activity_recognition  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171091,
+    "string_type": "xiaomi.sensor.dsd",
+    "name": "DrivingDetection  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171091,
+    "string_type": "xiaomi.sensor.dsd",
+    "name": "DrivingDetection  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171093,
+    "string_type": "xiaomi.sensor.oem_eud",
+    "name": "oem_eud  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171093,
+    "string_type": "xiaomi.sensor.oem_eud",
+    "name": "oem_eud  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171094,
+    "string_type": "xiaomi.sensor.oem_small_movement",
+    "name": "oem_small_movement  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171095,
+    "string_type": "xiaomi.sensor.oem_pocket",
+    "name": "pocket_mode  Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171099,
+    "string_type": "xiaomi.sensor.hiking",
+    "name": "HIKING  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171099,
+    "string_type": "xiaomi.sensor.hiking",
+    "name": "HIKING  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171100,
+    "string_type": "xiaomi.sensor.eqm",
+    "name": "eqm",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171100,
+    "string_type": "xiaomi.sensor.eqm",
+    "name": "eqm_wakeup",
+    "wakeup": true,
+    "mode": 1
+  },
+  {
+    "type": 33171108,
+    "string_type": "xiaomi.sensor.dual_cct",
+    "name": "dual_cct  Non-wakeup",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171111,
+    "string_type": "xiaomi.sensor.ambientlight.raw",
+    "name": "TCS3720 ALSPRX Ambient Light Sensor Raw Data Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171115,
+    "string_type": "xiaomi.sensor.oem_collision_detection",
+    "name": "Collision Detection  Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171115,
+    "string_type": "xiaomi.sensor.oem_collision_detection",
+    "name": "Collision Detection  Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171117,
+    "string_type": "xiaomi.sensor.airport_mode",
+    "name": "Airport-Mode Airport Mode Sensor Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171117,
+    "string_type": "xiaomi.sensor.airport_mode",
+    "name": "Airport-Mode Airport Mode Sensor Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171119,
+    "string_type": "xiaomi.sensor.dropcam",
+    "name": "DropCam DropCam Non-wakeup",
+    "wakeup": false,
+    "mode": 3
+  },
+  {
+    "type": 33171119,
+    "string_type": "xiaomi.sensor.dropcam",
+    "name": "DropCam DropCam Wakeup",
+    "wakeup": true,
+    "mode": 3
+  },
+  {
+    "type": 33171031,
+    "string_type": "xiaomi.sensor.large_area_detect",
+    "name": "Touch Sensor",
+    "wakeup": false,
+    "mode": 1
+  },
+  {
+    "type": 33171116,
+    "string_type": "xiaomi.sensor.subwaystate",
+    "name": "Subway State Sensor",
+    "wakeup": false,
+    "mode": 1
+  }
+]

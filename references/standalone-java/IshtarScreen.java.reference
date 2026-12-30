@@ -1,0 +1,50 @@
+package com.android.server;
+
+import android.app.ActivityThread;
+import android.app.Application;
+import android.content.Context;
+import android.graphics.Point;
+import android.hardware.display.DisplayManager;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.Display;
+
+public final class IshtarScreen {
+    private static final String RESOLUTION = "oplus_customize_screen_resolution_adjust";
+    private static boolean ready;
+    private IshtarScreen() {}
+
+    public static synchronized void seed(Context context) {
+        if (ready || context == null) return;
+        try {
+            if (Settings.Secure.getString(context.getContentResolver(), RESOLUTION) != null ||
+                    Settings.Secure.putInt(context.getContentResolver(), RESOLUTION, 3)) ready = true;
+        } catch (RuntimeException unavailable) { Log.w("IshtarScreen", "Resolution setting unavailable"); }
+    }
+    public static float saturation(int mode) {
+        return mode == 307 ? 1.14f : mode == 303 ? 1.055f : 1f;
+    }
+    public static String white(int mode, String rgb) {
+        // Apply the offsets only to this panel's saved baseline. Manual gains win.
+        if (!"925,955,1000".equals(rgb)) return rgb;
+        return mode == 301 ? "942,966,1000" : mode == 307 ? "908,944,1000" : rgb;
+    }
+    public static int[] geometry(int s, int x, int y, int width, int height) {
+        // Round the centre first to keep an odd-sized FHD circle centred.
+        if (width != 1080 || height != 2400) return new int[]{s,x,y};
+        int size = Math.round(s * .75f);
+        return new int[]{size, Math.round((x+s*.5f)*.75f - size*.5f), Math.round((y+s*.5f)*.75f - size*.5f)};
+    }
+    public static int[] indicator(int s, int x, int y) {
+        try {
+            Application app = ActivityThread.currentApplication();
+            if (app != null) {
+                Display d = app.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+                Point size = new Point();
+                d.getRealSize(size);
+                return geometry(s,x,y,Math.min(size.x,size.y),Math.max(size.x,size.y));
+            }
+        } catch (RuntimeException unavailable) { Log.w("IshtarScreen", "Using native geometry"); }
+        return new int[]{s,x,y};
+    }
+}

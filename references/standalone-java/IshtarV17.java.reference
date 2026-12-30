@@ -1,0 +1,33 @@
+import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
+import com.android.tools.smali.dexlib2.iface.*;
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import java.io.File;
+import java.nio.file.*;
+import java.util.*;
+import static com.android.tools.smali.dexlib2.Opcode.*;
+
+public final class IshtarV17 {
+    static final String APP="Landroid/app/Application;";
+    static final String CONTEXT="Landroid/content/Context;";
+    static final String METHOD=APP+"->attach("+CONTEXT+")V";
+    static void require(boolean value,String msg) { if (!value) throw new IllegalStateException(msg); }
+    public static void main(String[] args) throws Exception {
+        DexFile src=DexFileFactory.loadDexFile(new File(args[0]),null);
+        var original=IshtarR5.find(src,Set.of(METHOD));
+        require(original.size()==1,"Application attach missing");
+        Method m=original.get(METHOD);
+        var b=new MutableMethodImplementation(m.getImplementation());
+        var code=b.getInstructions();
+        require(b.getRegisterCount()==3 && code.size()==5 && b.getTryBlocks().isEmpty(),"Application attach shape");
+        require(code.get(2).getOpcode()==INVOKE_VIRTUAL && ((ReferenceInstruction)code.get(2)).getReference().toString().equals(APP+"->attachBaseContext("+CONTEXT+")V"),"Application attach target");
+        b.addInstruction(0,IshtarHooks.call(INVOKE_STATIC,"Landroid/app/IshtarAppFixes;","before",List.of(CONTEXT),"V",2));
+        Method changed=new ImmutableMethod(m.getDefiningClass(),m.getName(),m.getParameters(),m.getReturnType(),m.getAccessFlags(),m.getAnnotations(),m.getHiddenApiRestrictions(),b);
+        Files.write(Path.of(args[1]),IshtarR5.encode(src,Map.of(METHOD,changed),null,false));
+        DexFile out=DexFileFactory.loadDexFile(new File(args[1]),null);
+        IshtarR5.compareOrder(src,out);
+        require(Arrays.equals(IshtarR5.encode(src,Map.of(),null,false),IshtarR5.encode(out,original,null,true)),"Unrelated framework mutation");
+        System.out.println("Verified one application initialization hook and all original class and member ordering");
+    }
+}

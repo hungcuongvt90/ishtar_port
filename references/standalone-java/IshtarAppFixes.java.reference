@@ -1,0 +1,84 @@
+package android.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.Process;
+import android.util.Log;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.Set;
+
+/** Process local device identity and a narrowly scoped CN Cloud cache migration. */
+public final class IshtarAppFixes {
+    static final String PHOTOS="com.google.android.apps.photos";
+    static final String CLOUD="com.heytap.cloud";
+    static final String ROUTER="SP_AROUTER_CACHE";
+    private static final String TAG="IshtarAppFixes";
+    private static final String[] FIELDS={"MANUFACTURER","BRAND","MODEL","DEVICE","PRODUCT"};
+    private static final String[] VALUES={"Google","google","Pixel XL","marlin","marlin"};
+    private IshtarAppFixes() {}
+    static boolean process(String pkg,String name,String expected) {
+        return expected.equals(pkg) && name!=null && (expected.equals(name) || name.startsWith(expected+":"));
+    }
+    static synchronized boolean photos(String pkg,String process) throws ReflectiveOperationException {
+        if (!process(pkg,process,PHOTOS)) return false;
+        Field[] fields=new Field[FIELDS.length];
+        Object[] old=new Object[FIELDS.length];
+        Object[] bases=new Object[FIELDS.length];
+        long[] offsets=new long[FIELDS.length];
+        Class<?> type=Class.forName("jdk.internal.misc.Unsafe");
+        Object unsafe=type.getMethod("getUnsafe").invoke(null);
+        Method base=type.getMethod("staticFieldBase",Field.class);
+        Method offset=type.getMethod("staticFieldOffset",Field.class);
+        Method put=type.getMethod("putObjectVolatile",Object.class,long.class,Object.class);
+        for (int i=0;i<fields.length;i++) {
+            fields[i]=Build.class.getDeclaredField(FIELDS[i]);
+            fields[i].setAccessible(true);
+            old[i]=fields[i].get(null);
+            bases[i]=base.invoke(unsafe,fields[i]);
+            offsets[i]=((Long)offset.invoke(unsafe,fields[i])).longValue();
+        }
+        int changed=0;
+        try {
+            for (;changed<fields.length;changed++) put.invoke(unsafe,bases[changed],offsets[changed],VALUES[changed]);
+            for (int i=0;i<fields.length;i++) {
+                if (!VALUES[i].equals(fields[i].get(null))) throw new IllegalStateException("Identity write failed");
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            for (int i=0;i<changed;i++) put.invoke(unsafe,bases[i],offsets[i],old[i]);
+            throw e;
+        }
+        return true;
+    }
+    static boolean stale(Map<String,?> cache,ClassLoader loader) {
+        Object value=cache.get("ROUTER_MAP");
+        if (value==null) return cache.containsKey("LAST_VERSION_CODE") || cache.containsKey("LAST_VERSION_NAME");
+        if (!(value instanceof Set) || ((Set<?>)value).isEmpty()) return true;
+        for (Object item:(Set<?>)value) {
+            if (!(item instanceof String) || !((String)item).startsWith("com.alibaba.android.arouter.routes.")) return true;
+            try { Class.forName((String)item,false,loader); }
+            catch (ClassNotFoundException | LinkageError missing) { return true; }
+        }
+        return false;
+    }
+    static synchronized boolean repair(SharedPreferences prefs,ClassLoader loader) {
+        if (!stale(prefs.getAll(),loader)) return false;
+        // Leave every account, consent, database, rule and unrelated key intact.
+        boolean done=prefs.edit().remove("ROUTER_MAP").remove("LAST_VERSION_NAME").remove("LAST_VERSION_CODE").commit();
+        if (done) Log.i(TAG,"Invalidated incompatible Cloud routing cache");
+        return done;
+    }
+    public static void before(Context context) {
+        if (context==null) return;
+        try {
+            String pkg=context.getPackageName(),name=Application.getProcessName();
+            if (Process.myUid()!=context.getApplicationInfo().uid) return;
+            if (photos(pkg,name)) Log.i(TAG,"Applied Google Photos local Pixel XL identity");
+            else if (process(pkg,name,CLOUD)) repair(context.getSharedPreferences(ROUTER,0),context.getClassLoader());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            Log.w(TAG,"App initialization fallback ("+e.getClass().getSimpleName()+")");
+        }
+    }
+}

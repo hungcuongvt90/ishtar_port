@@ -1,0 +1,7 @@
+*.apk binary
+*.reference -text
+*.patch -text
+*.py text eol=lf
+*.sh text eol=lf
+*.java text eol=lf
+*.rs text eol=lf

@@ -1,0 +1,68 @@
+"""Preserve complete removed app trees and install only tested framework bytes."""
+from pathlib import PurePosixPath, Path
+from unittest import TestCase
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+import stat
+import hashlib
+from images import Node
+import pack_v21 as package
+import v21_bootanimation as boot
+from test_v21_bootanimation import fixture
+
+
+class V21PackageTests(TestCase):
+    def fixture(self):
+        tree = {}
+        attrs = {'security.selinux': b'u:object_r:system_file:s0'}
+        def add(path, data=None):
+            for parent in reversed(PurePosixPath(path).parents):
+                if str(parent) not in tree:
+                    tree[str(parent)] = Node(None, len(tree) + 1, 0, stat.S_IFDIR | 0o755, 0, 0, attrs, b'')
+            tree[path] = Node(None, len(tree) + 1, len(data or b''),
+                (stat.S_IFDIR | 0o755) if data is None else (stat.S_IFREG | 0o644), 0, 0, attrs, data or b'')
+        add('/my_stock/etc')
+        original = fixture()
+        add(boot.PATH, original)
+        packages = {}
+        for folder, (name, apk, pin) in package.PACKAGES.items():
+            payload = (name + ' signed original').encode()
+            add(folder + '/' + apk, payload)
+            packages[folder] = (name, apk, hashlib.sha256(payload).hexdigest())
+        add('/my_stock/priv-app/StdSP/oat/arm64/StdSP.vdex', b'original compiled data')
+        add(package.MARKET, b'preserved original market')
+        add('/system/framework/services.jar', b'old services')
+        add('/system/framework/services.jar.fsv_meta', b'old fs-verity metadata')
+        return tree, original, packages
+
+    def test_entire_stdsp_compiled_tree_and_all_original_bytes_are_preserved(self):
+        tree, animation, packages = self.fixture()
+        with patch.object(package, 'PACKAGES', packages), patch.object(boot, 'SOURCE_SHA', boot.sha(animation)):
+            result, delta, receipt = package.compose(tree, {'/system/framework/services.jar': b'new verified services'})
+        self.assertEqual(result['/system/framework/services.jar'].read(), b'new verified services')
+        for old, new in receipt['relocated'].items():
+            self.assertNotIn(old, result)
+            self.assertIs(result[new], tree[old])
+        saved = package.REFERENCE + '/StdSP/oat/arm64/StdSP.vdex'
+        self.assertEqual(result[saved].read(), b'original compiled data')
+        self.assertIn('/my_stock/priv-app/.wh.StdSP', delta)
+        self.assertIn('/system/framework/.wh.services.jar.fsv_meta', delta)
+        self.assertEqual(result[boot.PATH + '.reference'].read(), animation)
+        self.assertIs(result[package.MARKET], tree[package.MARKET])
+        self.assertEqual(receipt['removed_without_reference'], [])
+        self.assertTrue(all(result[p].metadata() == tree[p].metadata() for p in receipt['modified']))
+
+    def test_unrecognized_apk_aborts_without_mutating_source_tree(self):
+        tree, animation, packages = self.fixture()
+        before = dict(tree)
+        with patch.object(boot, 'SOURCE_SHA', boot.sha(animation)):
+            with self.assertRaisesRegex(ValueError, 'Audited signed APK'):
+                package.compose(tree, {})
+        self.assertEqual(tree, before)
+
+    def test_package_cannot_publish_without_bound_native_probe_receipt(self):
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            with self.assertRaises(FileNotFoundError):
+                package.package(root/'absent-base.zip', root, root/'out.zip', {}, {})
+            self.assertFalse((root/'out.zip').exists())

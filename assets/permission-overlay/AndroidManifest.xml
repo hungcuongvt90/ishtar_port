@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ishtar.permissioncontroller.overlay.coloros" android:versionCode="20" android:versionName="20">
+ <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="37"/>
+ <overlay android:targetPackage="com.google.android.permissioncontroller" android:targetName="PermissionControllerStyles" android:isStatic="true" android:priority="20" android:resourcesMap="@xml/overlays"/>
+ <application android:hasCode="false" android:allowBackup="false" android:extractNativeLibs="false"/>
+</manifest>

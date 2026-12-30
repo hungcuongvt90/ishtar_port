@@ -1,0 +1,74 @@
+package com.android.server.display.color;
+
+import android.content.Context;
+import android.provider.Settings;
+import android.util.Log;
+
+/** Global ishtar only. Keep ColorOS's stored mode IDs and its own temperature slider. */
+public final class IshtarPanel {
+    private static final int STANDARD = 301;
+    private static final int NATURAL = 303;
+    private static final int VIVID = 307;
+    private static final int MANAGED = 0;
+    // Separate from Night Display (100), automatic white balance (125),
+    // accessibility (150-300) and Oplus eye comfort / RGB (400).
+    private static final int PANEL_LEVEL = 124;
+    private static final String KEY = "ishtar_panel_rgb";
+
+    private IshtarPanel() {}
+
+    static int androidMode(int mode) {
+        return mode == STANDARD || mode == NATURAL || mode == VIVID ? MANAGED : mode;
+    }
+
+    private static float[] gains(String rgb) {
+        if (rgb == null || rgb.length() > 14) return null;
+        String[] channels = rgb.split(",", -1);
+        if (channels.length != 3) return null;
+        float[] result = new float[3];
+        try {
+            for (int i = 0; i < 3; i++) {
+                int value = Integer.parseInt(channels[i]);
+                if (value < 800 || value > 1000) return null;
+                result[i] = value / 1000f;
+            }
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+        return result;
+    }
+
+    static float[] matrix(int mode, String rgb) {
+        // The three WCG 2.0 profiles run on the managed sRGB / P3 path.
+        // Saturate around luminance before applying the panel gains. Equal
+        // R/G/B inputs keep the same corrected white in every profile.
+        float saturation = mode == VIVID ? 1.10f : mode == NATURAL ? 1.04f : 1f;
+        float[] gain = gains(rgb);
+        if (gain == null && saturation == 1f) return null;
+        float[] luma = {0.2126f, 0.7152f, 0.0722f};
+        float[] m = new float[16];
+        for (int col = 0; col < 3; col++) {
+            for (int row = 0; row < 3; row++) {
+                float coefficient = (1f - saturation) * luma[col] + (row == col ? saturation : 0f);
+                m[4 * col + row] = coefficient * (gain == null ? 1f : gain[row]);
+            }
+        }
+        m[15] = 1f;
+        return m;
+    }
+
+    public static int configure(Context context, DisplayTransformManager manager, int mode) {
+        String rgb = null;
+        try {
+            rgb = Settings.Global.getString(context.getContentResolver(), KEY);
+        } catch (RuntimeException unavailable) {
+            Log.w("IshtarPanel", "Panel gains unavailable", unavailable);
+        }
+        try {
+            manager.setColorMatrix(PANEL_LEVEL, matrix(mode, rgb));
+        } catch (RuntimeException failure) {
+            Log.w("IshtarPanel", "Panel transform unavailable", failure);
+        }
+        return androidMode(mode);
+    }
+}

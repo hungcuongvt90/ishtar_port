@@ -1,0 +1,4 @@
+// Use the maintained implementation in src/dm.rs.
+#[path = "src/dm.rs"]
+mod current;
+pub use current::*;

@@ -1,0 +1,305 @@
+package android.hardware;
+
+import android.app.Application;
+import android.os.Handler;
+import android.util.Log;
+import java.util.IdentityHashMap;
+
+/** Adapters for verified ColorOS consumers on the ishtar sensor HAL. */
+public final class IshtarSensors {
+    private static final String TAG = "IshtarSensors";
+    private static final String AOD = "com.oplus.systemui.aod.sensor.backlight.OplusAODLightController";
+    private static final String POWER = "com.android.server.power.OplusPowerManagerHelper";
+    private static final String TRACKER = "com.android.server.display.feature.stat.OplusEventTracker$EventSensorManager";
+    private static final int UNAVAILABLE = -2;
+    private static final String LIGHT = "android.sensor.light";
+    private static final String BACK = "xiaomi.sensor.back_lux";
+    private static final String FRONT_CCT = "xiaomi.sensor.front_cct";
+    private static final String BACK_CCT = "xiaomi.sensor.back_cct";
+    private static final IdentityHashMap<SensorEventListener, Subscription> ACTIVE = new IdentityHashMap<>();
+    private IshtarSensors() {}
+
+    private interface Subscription { void close(); }
+
+    private static boolean caller(String name) {
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace())
+            if (name.equals(frame.getClassName())) return true;
+        return false;
+    }
+
+    private static boolean aodRequest(int type) {
+        return type == 33171032 && (caller(AOD) || caller(POWER));
+    }
+
+    // This changes requests only in the named OPPO consumers. Xiaomi native
+    // clients and every other application retain the hardware's original IDs.
+    static boolean requestedWake(int type, boolean wake) {
+        return aodRequest(type) || wake;
+    }
+
+    static int requestedType(int type) {
+        if (type < 65536) return type;
+        String process = Application.getProcessName();
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+            int selected = scopedType(type, frame.getClassName(), process);
+            if (selected != type) return selected;
+        }
+        return type;
+    }
+
+    private static boolean process(String actual, String wanted) {
+        return wanted.equals(actual) || (actual != null && actual.startsWith(wanted + ":"));
+    }
+
+    // Return no sensor for verified OPPO contracts whose IDs name unrelated
+    // Xiaomi hardware. A missing sensor follows each consumer's existing
+    // fallback; the hardware list and native Xiaomi requests stay intact.
+    static int scopedType(int type, String owner, String process) {
+        if (type == 65611 && "com.oplus.systemui.sensor.OplusCommonSensorExImpl".equals(owner))
+            return 22; // Android tilt detector, already used by this consumer's fallback.
+        if (type == 33171032 && (AOD.equals(owner) || POWER.equals(owner))) return Sensor.TYPE_LIGHT;
+        if (type == 33171099 && TRACKER.equals(owner)) return Sensor.TYPE_LIGHT;
+        if (type == 33171034 && (
+                "com.oplus.sceneservice.health.provider.HealthDataProvider".equals(owner) ||
+                "com.oplus.advice.health.provider.HealthDataProvider".equals(owner) ||
+                "com.pantanal.aiflow.datamanager.bizprocessor.health.data.h".equals(owner) ||
+                process(process, "com.coloros.assistantscreen") && "F2.N0".equals(owner) ||
+                process(process, "com.oplus.healthservice") && "e.b".equals(owner) ||
+                process(process, "com.oplus.keyguard.personality.clocks") && "pr0".equals(owner))) return UNAVAILABLE;
+        if (type == 33171037 && "com.oplus.scene.SceneService".equals(owner)) return UNAVAILABLE;
+        if (type == 33171038 && (
+                owner.startsWith("com.android.server.wm.OplusFoldingAngleManager$") ||
+                "com.android.server.oplus.input.exinputservice.globalgesture.OplusIgnoreFoldTouch".equals(owner) ||
+                owner.startsWith("com.oplus.fold.FoldStateTracker$") ||
+                owner.startsWith("com.oplus.hardware.OplusFoldingAngleSarManager$") ||
+                process(process, "com.android.wallpaper.livepicker") && "d1.a".equals(owner))) return UNAVAILABLE;
+        if (type == 33171056 && "com.oplus.gesture.util.GestureUtil".equals(owner)) return UNAVAILABLE;
+        if (type == 33171058 && process(process, "com.oplus.exsystemservice")
+                && ("u9.a".equals(owner) || "w8.h".equals(owner))) return UNAVAILABLE;
+        if (type == 33171094 && "com.android.server.lights.controlsignal.BackSideDownMonitor".equals(owner)) return UNAVAILABLE;
+        return type;
+    }
+
+    private static Sensor find(SensorManager manager, int type, String name, boolean wake, int mode) {
+        if (manager == null) return null;
+        for (Sensor sensor : manager.getSensorList(type))
+            if (name.equals(sensor.getStringType()) && sensor.isWakeUpSensor() == wake
+                    && sensor.getReportingMode() == mode) return sensor;
+        return null;
+    }
+
+    private static boolean isAod(SensorEventListener listener) {
+        if (listener == null) return false;
+        String name = listener.getClass().getName();
+        return (AOD + "$aodLuxSensorEventListener$1").equals(name) || (POWER + "$5").equals(name);
+    }
+
+    static boolean register(SensorManager manager, SensorEventListener listener, Sensor sensor, int rate) {
+        if (sensor != null && LIGHT.equals(sensor.getStringType()) && isAod(listener))
+            return registerLight(manager, listener, sensor, null, true);
+        return IshtarShake.register(manager, listener, sensor, rate);
+    }
+
+    /** Called only by ColorOS SensorDelegate's existing registration path. */
+    public static boolean registerLux(SensorManager manager, SensorEventListener listener,
+                                      Sensor sensor, int rate, Handler handler) {
+        if (sensor == null || !LIGHT.equals(sensor.getStringType()))
+            return manager.registerListener(listener, sensor, rate, handler);
+        return registerLight(manager, listener, sensor, handler, false);
+    }
+
+    private static boolean registerLight(SensorManager manager, SensorEventListener listener,
+                                          Sensor sensor, Handler handler, boolean aod) {
+        if (listener == null) return false;
+        synchronized (ACTIVE) {
+            if (ACTIVE.containsKey(listener)) return true;
+            LightSubscription wrapper = new LightSubscription(manager, listener, sensor, aod);
+            if (!manager.registerListener(wrapper, sensor, 200000, handler)) return false;
+            Sensor rear = find(manager, 33171055, BACK, sensor.isWakeUpSensor(), Sensor.REPORTING_MODE_ON_CHANGE);
+            if (rear != null) manager.registerListener(wrapper, rear, 200000, handler);
+            ACTIVE.put(listener, wrapper);
+            return true;
+        }
+    }
+
+    // The original unregister path still removes ordinary registrations,
+    // including the color adapter's proximity/orientation subscriptions.
+    static SensorEventListener remove(SensorEventListener listener) {
+        Subscription old;
+        synchronized (ACTIVE) { old = ACTIVE.remove(listener); }
+        if (old != null) old.close();
+        return IshtarShake.remove(listener);
+    }
+
+    public static boolean validLux(float value) {
+        return !Float.isNaN(value) && !Float.isInfinite(value) && value >= 0f && value <= 300000f;
+    }
+
+    public static float combineLux(float front, float rear) {
+        if (!validLux(front)) return validLux(rear) ? rear : Float.NaN;
+        return validLux(rear) ? Math.max(front, rear) : front;
+    }
+
+    public static int aodState(float lux, int previous) {
+        if (!validLux(lux)) return previous;
+        if (previous < 0) return lux >= 20f ? 1 : 0;
+        if (lux >= 20f) return 1;
+        if (lux <= 10f) return 0;
+        return previous;
+    }
+
+    public static boolean validCct(float kelvin) {
+        return !Float.isNaN(kelvin) && !Float.isInfinite(kelvin) && kelvin >= 1500f && kelvin <= 15000f;
+    }
+
+    /** Normalize only the local dispatch in OplusColorAmbientAdapter. */
+    public static int colorType(Sensor sensor) {
+        if (sensor != null && FRONT_CCT.equals(sensor.getStringType())) return 33171001;
+        return sensor == null ? -1 : sensor.getType();
+    }
+
+    /** The Xiaomi CCT payload has kelvin at index 0. OPPO expects kelvin at
+     * index 0, lux at 9 and optional confidence at 10. No chromaticity or IR
+     * values are invented. The caller disables OPPO's unavailable LUT path. */
+    public static boolean registerColor(SensorManager manager, SensorEventListener listener, int type, int rate) {
+        if (type != 33171001) {
+            Sensor sensor = manager.getDefaultSensor(type);
+            return sensor != null && manager.registerListener(listener, sensor, rate);
+        }
+        synchronized (ACTIVE) {
+            if (ACTIVE.containsKey(listener)) return true;
+            Sensor front = find(manager, 33171088, FRONT_CCT, false, Sensor.REPORTING_MODE_ON_CHANGE);
+            Sensor light = find(manager, Sensor.TYPE_LIGHT, LIGHT, false, Sensor.REPORTING_MODE_ON_CHANGE);
+            if (front == null || light == null) return false;
+            ColorSubscription wrapper = new ColorSubscription(manager, listener, front);
+            if (!manager.registerListener(wrapper, light, 200000, (Handler)null)) return false;
+            if (!manager.registerListener(wrapper, front, 200000, (Handler)null)) { wrapper.close(); return false; }
+            for (Sensor extra : new Sensor[]{
+                    find(manager, 33171055, BACK, false, Sensor.REPORTING_MODE_ON_CHANGE),
+                    find(manager, 33171058, BACK_CCT, false, Sensor.REPORTING_MODE_ON_CHANGE)})
+                if (extra != null) manager.registerListener(wrapper, extra, 200000, (Handler)null);
+            ACTIVE.put(listener, wrapper);
+            return true;
+        }
+    }
+
+    private static final class ColorSubscription implements SensorEventListener, Subscription {
+        private final SensorManager manager;
+        private final SensorEventListener target;
+        private final Sensor sensor;
+        private float frontLux = Float.NaN, backLux = Float.NaN, frontCct = Float.NaN, backCct = Float.NaN;
+        private final long[] timestamps = {-1, -1, -1, -1};
+        private volatile boolean closed;
+        ColorSubscription(SensorManager manager, SensorEventListener target, Sensor sensor) {
+            this.manager = manager; this.target = target; this.sensor = sensor;
+        }
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+        public void onSensorChanged(SensorEvent event) {
+            if (closed || event.values.length == 0) return;
+            String name = event.sensor.getStringType();
+            int channel = LIGHT.equals(name) ? 0 : BACK.equals(name) ? 1 : FRONT_CCT.equals(name) ? 2 : BACK_CCT.equals(name) ? 3 : -1;
+            if (channel < 0 || event.timestamp <= timestamps[channel]) return;
+            float value = event.values[0];
+            if (channel < 2 ? !validLux(value) : !validCct(value)) return;
+            timestamps[channel] = event.timestamp;
+            if (channel == 0) frontLux = value;
+            else if (channel == 1) backLux = value;
+            else if (channel == 2) frontCct = value;
+            else backCct = value;
+            boolean frontValid = validLux(frontLux) && validCct(frontCct);
+            boolean backValid = validLux(backLux) && validCct(backCct);
+            if (!frontValid && !backValid) return;
+            boolean useRear = backValid && (!frontValid || backLux > frontLux * 1.2f + 1f);
+            float[] values = new float[11];
+            values[0] = useRear ? backCct : frontCct;
+            values[9] = useRear ? backLux : frontLux;
+            values[10] = -1f;
+            target.onSensorChanged(new SensorEvent(sensor, event.accuracy, event.timestamp, values));
+        }
+        public void close() { closed = true; manager.unregisterListener(this); }
+    }
+
+    private static final class LightSubscription implements SensorEventListener, Subscription {
+        private final SensorManager manager;
+        private final SensorEventListener target;
+        private final Sensor frontSensor;
+        private final boolean aod;
+        private float front = Float.NaN, rear = Float.NaN;
+        private long frontTime = -1, rearTime = -1;
+        private int state = -1;
+        private volatile boolean closed;
+        LightSubscription(SensorManager manager, SensorEventListener target, Sensor front, boolean aod) {
+            this.manager = manager; this.target = target; this.frontSensor = front; this.aod = aod;
+        }
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+        public void onSensorChanged(SensorEvent event) {
+            if (closed || event.values.length == 0 || !validLux(event.values[0])) return;
+            String name = event.sensor.getStringType();
+            if (LIGHT.equals(name)) {
+                if (event.timestamp <= frontTime) return;
+                frontTime = event.timestamp; front = event.values[0];
+            } else if (BACK.equals(name)) {
+                if (event.timestamp <= rearTime) return;
+                rearTime = event.timestamp; rear = event.values[0];
+            } else return;
+            float lux = combineLux(front, rear);
+            float[] values = event.values.clone();
+            if (aod) {
+                int next = aodState(lux, state);
+                if (next == state) return;
+                state = next; values[0] = next;
+            } else values[0] = lux;
+            target.onSensorChanged(new SensorEvent(frontSensor, event.accuracy,
+                    Math.max(frontTime, rearTime), values));
+        }
+        public void close() { closed = true; manager.unregisterListener(this); }
+    }
+
+    /** HANS expects values[3] == 3 for still. Android's public detectors are
+     * one-shot sensors and must use TriggerEventListener with rearming. */
+    public static boolean registerStationary(SensorManager manager, SensorEventListener listener) {
+        if (manager == null || listener == null) return false;
+        synchronized (ACTIVE) {
+            if (ACTIVE.containsKey(listener)) return true;
+            Sensor still = find(manager, Sensor.TYPE_STATIONARY_DETECT,
+                    "android.sensor.stationary_detect", true, Sensor.REPORTING_MODE_ONE_SHOT);
+            Sensor moving = find(manager, Sensor.TYPE_MOTION_DETECT,
+                    "android.sensor.motion_detect", true, Sensor.REPORTING_MODE_ONE_SHOT);
+            if (still == null || moving == null) return false;
+            StationarySubscription wrapper = new StationarySubscription(manager, listener, still, moving);
+            if (!manager.requestTriggerSensor(wrapper, still)) return false;
+            ACTIVE.put(listener, wrapper);
+            return true;
+        }
+    }
+
+    private static final class StationarySubscription extends TriggerEventListener implements Subscription {
+        private final SensorManager manager;
+        private final SensorEventListener target;
+        private final Sensor still, moving;
+        private boolean waitingForStill = true;
+        private volatile boolean closed;
+        StationarySubscription(SensorManager manager, SensorEventListener target, Sensor still, Sensor moving) {
+            this.manager = manager; this.target = target; this.still = still; this.moving = moving;
+        }
+        public synchronized void onTrigger(TriggerEvent event) {
+            if (closed || event.sensor.getType() != (waitingForStill ? still : moving).getType()) return;
+            boolean stationary = waitingForStill;
+            waitingForStill = !waitingForStill;
+            Sensor next = waitingForStill ? still : moving;
+            boolean armed = manager.requestTriggerSensor(this, next);
+            target.onSensorChanged(new SensorEvent(event.sensor, 0, event.timestamp,
+                    new float[]{0f, 0f, 0f, stationary && armed ? 3f : 0f}));
+            if (!armed) {
+                closed = true;
+                synchronized (ACTIVE) { ACTIVE.remove(target); }
+                Log.w(TAG, "Stationary detector rearm failed, remaining active");
+            }
+        }
+        public synchronized void close() {
+            closed = true;
+            manager.cancelTriggerSensor(this, still);
+            manager.cancelTriggerSensor(this, moving);
+        }
+    }
+}

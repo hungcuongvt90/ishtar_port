@@ -1,0 +1,78 @@
+{
+  "FodChecks.java": {
+    "path": "references/standalone-java/FodChecks.java.reference",
+    "sha256": "72069147d8931ece1767ec9e7cadb3ad46f9e67d4cd1d0fa79432f32605f5c43"
+  },
+  "IshtarAppFixes.java": {
+    "path": "references/standalone-java/IshtarAppFixes.java.reference",
+    "sha256": "33d9d8399611e9e2d27dccc182113f7059cd1b791eec40155a9f183c5f80ad55"
+  },
+  "IshtarAutoUnlock.java": {
+    "path": "references/standalone-java/IshtarAutoUnlock.java.reference",
+    "sha256": "15396caae7afdd0c273cf448d4e0edc51e2835d3f10c37faec7eb9d552af6a0c"
+  },
+  "IshtarCharge.java": {
+    "path": "references/standalone-java/IshtarCharge.java.reference",
+    "sha256": "6bc5b3f1745941e6f308179ee54b46caf2b3593a47a460f6058ea9783961d286"
+  },
+  "IshtarFodEngine.java": {
+    "path": "references/standalone-java/IshtarFodEngine.java.reference",
+    "sha256": "74e3d9fabab110c146ed4bc79ae7b328f935fc125da43714ad488c2493d40844"
+  },
+  "IshtarHooks.java": {
+    "path": "references/standalone-java/IshtarHooks.java.reference",
+    "sha256": "e050ef6e76a3697b988481a018090f976fa9b667b08fb588f3e383a691b14316"
+  },
+  "IshtarMotion.java": {
+    "path": "references/standalone-java/IshtarMotion.java.reference",
+    "sha256": "176bcf758bcde9aa4abfb0fbc680a1642317c18440ba672b4fea35dc72c6f462"
+  },
+  "IshtarPanel.java": {
+    "path": "references/standalone-java/IshtarPanel.java.reference",
+    "sha256": "599a9b6b746487127399d7c7286e3c336fbd0f282f9f85bee8ea70356d920366"
+  },
+  "IshtarParkedApps.java": {
+    "path": "references/standalone-java/IshtarParkedApps.java.reference",
+    "sha256": "795d13a752193e674210de336110797bbee441d942afdade8c4c9562f648870a"
+  },
+  "IshtarPhoneApps.java": {
+    "path": "references/standalone-java/IshtarPhoneApps.java.reference",
+    "sha256": "01941795663047a74b5742bbc8dc0354a1a1b355159495d540b74866fdc1f3d7"
+  },
+  "IshtarR5.java": {
+    "path": "references/standalone-java/IshtarR5.java.reference",
+    "sha256": "1aa01e0bfb3aaf2490ef57edc58df2d116ea213d4ee5e94ad3ca74b941bf7a4d"
+  },
+  "IshtarScreen.java": {
+    "path": "references/standalone-java/IshtarScreen.java.reference",
+    "sha256": "5670f2463999ff1356c71d17c533bc0561b4f404a4a8415b7e4781269821b492"
+  },
+  "IshtarSensors.java": {
+    "path": "references/standalone-java/IshtarSensors.java.reference",
+    "sha256": "5d191548b885ee82e93bbf07ec4f7c54143088427caee6236af93de6cbfeb284"
+  },
+  "IshtarShake.java": {
+    "path": "references/standalone-java/IshtarShake.java.reference",
+    "sha256": "3e19eea9bb651ca9bd22a1f0e40b482b67fd519ee94d1edcfc110dbfcdec2657"
+  },
+  "IshtarV16.java": {
+    "path": "references/standalone-java/IshtarV16.java.reference",
+    "sha256": "1bedd9b2f8b7a682f346ed8ecc39ebe9d8e78ef4f055aaaa172979b613bfc81d"
+  },
+  "IshtarV17.java": {
+    "path": "references/standalone-java/IshtarV17.java.reference",
+    "sha256": "502ea96171c0ae544ee81cf146922a857bb8a454b58eadee425abc378ce15809"
+  },
+  "IshtarV18.java": {
+    "path": "references/standalone-java/IshtarV18.java.reference",
+    "sha256": "541230447b16329b78a4d74d18e9ec2e4f4abbc966f55e886fef24a1c8fc38b9"
+  },
+  "PanelHooks.java": {
+    "path": "references/standalone-java/PanelHooks.java.reference",
+    "sha256": "723f976191c247e19c380af9d15d980f4e3f7353d7ae28e7f3f3e879e9b204f4"
+  },
+  "SensorCallAudit.java": {
+    "path": "references/standalone-java/SensorCallAudit.java.reference",
+    "sha256": "d90aa91071f59a316a8e6466d6f98056e10aea870c3d46215316ac988f52e8a4"
+  }
+}

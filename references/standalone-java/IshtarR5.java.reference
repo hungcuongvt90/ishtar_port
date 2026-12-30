@@ -1,0 +1,318 @@
+import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.Opcode;
+import com.android.tools.smali.dexlib2.builder.*;
+import com.android.tools.smali.dexlib2.builder.instruction.*;
+import com.android.tools.smali.dexlib2.iface.*;
+import com.android.tools.smali.dexlib2.iface.instruction.*;
+import com.android.tools.smali.dexlib2.immutable.*;
+import com.android.tools.smali.dexlib2.immutable.reference.*;
+import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore;
+import com.android.tools.smali.dexlib2.writer.pool.DexPool;
+
+import java.io.File;
+import java.nio.file.*;
+import java.util.*;
+import static com.android.tools.smali.dexlib2.Opcode.*;
+
+/** Checked, Global-only edits to the .300 jars after the enrollment merge. */
+public final class IshtarR5 {
+    static final String PHONE = "Lcom/android/internal/telephony/";
+    static final String SS = "Landroid/telephony/SignalStrength;";
+    static final String SERVER = "Lcom/android/server/";
+    static final String CLIENT = SERVER+"IshtarCharge;";
+    static final String BATTERY_SERVICE = SERVER+"OplusBatteryService;";
+    static final String ADDITIONAL = BATTERY_SERVICE+"->sendAdditionalIntentLocked()V";
+    static final String FEATURE = SERVER+"OplusBatteryServiceFeature;";
+    static final String EXT = SERVER+"BatteryServiceExtImpl;";
+    static final String HEALTH = "Landroid/hardware/health/HealthInfo;";
+    static final String SMS = PHONE+"SmsBroadcastUndelivered;->initialize(Landroid/content/Context;"
+            +PHONE+"gsm/GsmInboundSmsHandler;"+PHONE+"cdma/CdmaInboundSmsHandler;"
+            +"Lcom/android/internal/hidden_from_bootclasspath/com/android/internal/telephony/flags/FeatureFlags;)V";
+    static final String LEVEL = PHONE+"SignalStrengthController;->updateSignalStrength("+SS+")V";
+    static final String SOH = FEATURE+"->getUIsohValue()I";
+    static final String FAST = FEATURE+"->getFastCharge()I";
+    static final String CONNECT = FEATURE+"->connectIChargerService()V";
+    static final String EVENT = EXT+"->processValuesForOplusLocked(ZI"+HEALTH+")V";
+    static final String REPORT = EXT+"->dumpInternalBase(Ljava/io/FileDescriptor;Ljava/io/PrintWriter;[Ljava/lang/String;)Z";
+    static final String GUARD = SERVER+"BatteryServiceExtImpl$GuardElfThermalControl;->getUIsohValue()I";
+    static final String ENROLL = SERVER+"biometrics/sensors/face/aidl/FaceAidlResponseHandlerExtImpl;->onAcquired(II)Z";
+    // On ishtar there is no OPPO radio plug-in. The interface defaults must
+    // let Android apply SIM display rules, roaming and out-of-service status.
+    static final String SST = PHONE+"IOplusServiceStateTracker;->isNotNeedToUpdateSpn()Z";
+    static final String NAME = PHONE+"IOplusCarrierNameOverride;->";
+    static final String PLMN = NAME+"getPlmnOverride(Ljava/lang/String;Landroid/content/Context;"
+            +"Landroid/telephony/ServiceState;)Ljava/lang/String;";
+    static final String SPN = NAME+"getSpnOverride(Ljava/lang/String;Landroid/content/Context;"
+            +"Ljava/lang/String;)Ljava/lang/String;";
+    static final Set<String> RADIO = Set.of(SMS, LEVEL, SST, PLMN, SPN);
+    static final Set<String> BATTERY = Set.of(SOH, FAST, CONNECT, EVENT, REPORT, ADDITIONAL);
+    static void require(boolean ok, String message) {
+        if (!ok) throw new IllegalStateException(message);
+    }
+
+    static void shape(MutableMethodImplementation code, int regs, int count) {
+        require(code.getRegisterCount()==regs && code.getInstructions().size()==count,
+                "layout: "+code.getRegisterCount()+" registers, "+code.getInstructions().size()+" instructions");
+    }
+
+    static BuilderInstruction at(MutableMethodImplementation code, int index, Opcode op, String name) {
+        BuilderInstruction ins = code.getInstructions().get(index);
+        require(ins.getOpcode()==op, "opcode at "+index+" is "+ins.getOpcode());
+        if (name!=null)
+            require(ins instanceof ReferenceInstruction ref && ref.getReference().toString().contains(name),
+                    "reference at "+index+" expected "+name);
+        return ins;
+    }
+
+    static ImmutableMethodReference helper(String name, String ret, String... params) {
+        return new ImmutableMethodReference(CLIENT, name, List.of(params), ret);
+    }
+
+    static BuilderInstruction35c call(String name, String ret) {
+        return new BuilderInstruction35c(INVOKE_STATIC,0,0,0,0,0,0,helper(name,ret));
+    }
+
+    static void notifySite(MutableMethodImplementation code, boolean patched) {
+        shape(code,5,patched ? 187 : 185);
+        at(code,0,NEW_INSTANCE,"Landroid/content/Intent;");
+        var action = (ReferenceInstruction)at(code,1,CONST_STRING,"ADDITIONAL_BATTERY_CHANGED");
+        var key = (ReferenceInstruction)at(code,50,CONST_STRING_JUMBO,"notifycode");
+        var read = (TwoRegisterInstruction)at(code,51,IGET,BATTERY_SERVICE+"->mBatteryNotifyCode:I");
+        require(action.getReference().toString().equals("android.intent.action.ADDITIONAL_BATTERY_CHANGED")
+                && key.getReference().toString().equals("notifycode")
+                && ((OneRegisterInstruction)key).getRegisterA()==1
+                && read.getRegisterA()==2 && read.getRegisterB()==4, "additional battery event source");
+        if (patched) {
+            var call = (FiveRegisterInstruction)at(code,52,INVOKE_STATIC,CLIENT+"->additionalNotifyFlags(I)I");
+            var result = (OneRegisterInstruction)at(code,53,MOVE_RESULT,null);
+            require(call.getRegisterCount()==1 && call.getRegisterC()==2 && result.getRegisterA()==2,
+                    "notification flags call");
+        }
+        int putAt = patched ? 54 : 52;
+        var put = (FiveRegisterInstruction)at(code,putAt,INVOKE_VIRTUAL,
+                "Landroid/content/Intent;->putExtra(Ljava/lang/String;I)Landroid/content/Intent;");
+        require(put.getRegisterCount()==3 && put.getRegisterC()==0 && put.getRegisterD()==1
+                && put.getRegisterE()==2, "additional battery notifycode extra");
+        at(code,putAt+1,CONST_STRING_JUMBO,"is_support_speed_charge");
+    }
+
+    static Method edit(Method m) {
+        var code = new MutableMethodImplementation(m.getImplementation());
+        switch (m.toString()) {
+        case SMS -> {
+            shape(code,9,42);
+            var def = (OneRegisterInstruction)at(code,9,SGET_OBJECT,"IOplusSmsBroadcastUndelivered;->DEFAULT:");
+            at(code,18,INVOKE_STATIC,"OplusTelephonyFactory;->getFeatureFromCache(");
+            var result = (OneRegisterInstruction)at(code,19,MOVE_RESULT_OBJECT,null);
+            var nullCheck = (BuilderInstruction21t)at(code,20,IF_EQZ,null);
+            at(code,32,SGET_OBJECT,"SmsBroadcastUndelivered;->instance:");
+            require(def.getRegisterA()==3 && result.getRegisterA()==1 && nullCheck.getRegisterA()==1 &&
+                    nullCheck.getTarget().getLocation().getIndex()==32, "SMS branch");
+            require(((NarrowLiteralInstruction)at(code,37,CONST_4,null)).getNarrowLiteral()==6, "SMS start event");
+            at(code,38,INVOKE_VIRTUAL,"StateMachine;->sendMessage(I)V");
+            at(code,40,INVOKE_VIRTUAL,"StateMachine;->sendMessage(I)V");
+            // DEFAULT has no dispatcher. Both null and DEFAULT must start
+            // Android's raw-table scan and send EVENT_START_ACCEPTING_SMS.
+            code.addInstruction(21,new BuilderInstruction22t(IF_EQ,1,3,nullCheck.getTarget()));
+        }
+        case SST -> {
+            shape(code,1,2);
+            var flag = (BuilderInstruction11n)at(code,0,CONST_4,null);
+            var ret = (OneRegisterInstruction)at(code,1,RETURN,null);
+            require(flag.getRegisterA()==0 && flag.getNarrowLiteral()==1 && ret.getRegisterA()==0,
+                    "unexpected carrier suppression flag");
+            code.replaceInstruction(0,new BuilderInstruction11n(CONST_4,0,0));
+        }
+        case PLMN, SPN -> {
+            shape(code,4,2);
+            var value = (BuilderInstruction11n)at(code,0,CONST_4,null);
+            var ret = (OneRegisterInstruction)at(code,1,RETURN_OBJECT,null);
+            require(value.getRegisterA()==0 && value.getNarrowLiteral()==0 && ret.getRegisterA()==0
+                    && (m.getAccessFlags() & 8)==0, "unexpected default carrier override");
+            // v0 is this, v1 holds Android's first parameter, including null.
+            code.replaceInstruction(0,new BuilderInstruction12x(MOVE_OBJECT,0,1));
+        }
+        case LEVEL -> {
+            shape(code,4,33);
+            var update = (FiveRegisterInstruction)at(code,10,INVOKE_VIRTUAL,
+                    SS+"->updateLevel(Landroid/os/PersistableBundle;Landroid/telephony/ServiceState;)V");
+            require(update.getRegisterC()==0, "radio sample register");
+            at(code,11,GOTO,null);
+            at(code,31,INVOKE_VIRTUAL,"->notifySignalStrength()V");
+            // Match the OEM primary-level path with no minimum signal floor.
+            // Android's carrier configuration has already updated this sample.
+            code.addInstruction(11,new BuilderInstruction35c(INVOKE_VIRTUAL,1,0,0,0,0,0,
+                    new ImmutableMethodReference(SS,"getLevel",List.of(),"I")));
+            code.addInstruction(12,new BuilderInstruction11x(MOVE_RESULT,1));
+            code.addInstruction(13,new BuilderInstruction35c(INVOKE_VIRTUAL,3,0,1,1,0,0,
+                    new ImmutableMethodReference(SS,"setOEMLevel",List.of("I","I"),"V")));
+        }
+        case SOH, FAST -> {
+            shape(code,6,38);
+            at(code,0,INVOKE_DIRECT,"->ensureConnect()Z");
+            at(code,10,INVOKE_INTERFACE,"ICharger;->"+m.getName()+"()I");
+            code = new MutableMethodImplementation(2);
+            code.addInstruction(call(m.toString().equals(SOH) ? "health" : "fastCharge","I"));
+            code.addInstruction(new BuilderInstruction11x(MOVE_RESULT,0));
+            code.addInstruction(new BuilderInstruction11x(RETURN,0));
+        }
+        case CONNECT -> {
+            shape(code,8,49);
+            at(code,0,CONST_STRING_JUMBO,"vendor.oplus.hardware.charger.ICharger/default");
+            at(code,5,INVOKE_STATIC,"ServiceManager;->getService(");
+            at(code,48,RETURN_VOID,null);
+            var end = code.newLabelForIndex(48);
+            code.addInstruction(0,call("hasOplusCharger","Z"));
+            code.addInstruction(1,new BuilderInstruction11x(MOVE_RESULT,0));
+            code.addInstruction(2,new BuilderInstruction21t(IF_EQZ,0,end));
+        }
+        case EVENT -> {
+            shape(code,21,84);
+            var plug = (TwoRegisterInstruction)at(code,1,MOVE_FROM16,null);
+            var health = (TwoRegisterInstruction)at(code,2,MOVE_OBJECT_FROM16,null);
+            require(plug.getRegisterA()==2 && plug.getRegisterB()==19 &&
+                    health.getRegisterA()==15 && health.getRegisterB()==20, "HealthInfo parameters");
+            at(code,3,IF_NEZ,null);
+            at(code,9,IGET_WIDE,"HealthInfo;->batteryChargeTimeToFullNowSeconds:J");
+            at(code,10,INVOKE_VIRTUAL,"->getBroadcastDataFromHal(J)V");
+            at(code,71,IGET,"HealthInfo;->batteryStatus:I");
+            // v3 is dead until the original iget-wide and v15 passed the null check.
+            code.addInstruction(9,new BuilderInstruction22c(IGET,3,15,
+                    new ImmutableFieldReference(HEALTH,"batteryStatus","I")));
+            code.addInstruction(10,new BuilderInstruction35c(INVOKE_STATIC,2,2,3,0,0,0,
+                    helper("onHealth","V","I","I")));
+        }
+        case ADDITIONAL -> {
+            notifySite(code,false);
+            // Only v2 at the additional Intent.putExtra. Never write back
+            // to the service field, HAL, UI broadcast or BATTERY_CHANGED.
+            code.addInstruction(52,new BuilderInstruction35c(INVOKE_STATIC,1,2,0,0,0,0,
+                    helper("additionalNotifyFlags","I","I")));
+            code.addInstruction(53,new BuilderInstruction11x(MOVE_RESULT,2));
+            notifySite(code,true);
+        }
+        case REPORT -> {
+            shape(code,7,47);
+            var pw = (FiveRegisterInstruction)at(code,44,INVOKE_VIRTUAL,"PrintWriter;->println(");
+            require(pw.getRegisterC()==5, "battery report writer");
+            code.addInstruction(45,new BuilderInstruction35c(INVOKE_STATIC,1,5,0,0,0,0,
+                    helper("dump","V","Ljava/io/PrintWriter;")));
+        }
+        default -> throw new IllegalStateException(m.toString());
+        }
+        return new ImmutableMethod(m.getDefiningClass(),m.getName(),m.getParameters(),m.getReturnType(),
+                m.getAccessFlags(),m.getAnnotations(),m.getHiddenApiRestrictions(),code);
+    }
+
+    static Map<String,Method> find(DexFile file, Set<String> wanted) {
+        var found = new TreeMap<String,Method>();
+        for (ClassDef c:file.getClasses()) {
+            if (wanted.stream().noneMatch(key -> key.startsWith(c.getType()+"->"))) continue;
+            for (Method m:c.getMethods()) if (wanted.contains(m.toString()))
+                require(found.put(m.toString(),m)==null, "duplicate "+m);
+        }
+        return found;
+    }
+
+    static void permission(Map<String,Method> methods) {
+        var code = new MutableMethodImplementation(methods.get(GUARD).getImplementation());
+        shape(code,4,15);
+        at(code,3,CONST_STRING,"com.oplus.permission.safe.READ_COMMON");
+        at(code,5,INVOKE_VIRTUAL,"->enforceCallingOrSelfPermission(");
+        at(code,12,INVOKE_INTERFACE,"->getUIsohValue()I");
+        require(methods.get(ENROLL).getImplementation()!=null,"enrollment callback");
+    }
+
+    static byte[] encode(DexFile file, Map<String,Method> edits, ClassDef extra, boolean undo) throws Exception {
+        DexPool pool = new DexPool(file.getOpcodes());
+        Set<String> todo = new HashSet<>(edits.keySet());
+        int helpers = 0;
+        for (ClassDef c:file.getClasses()) {
+            if (c.getType().equals(CLIENT)) {helpers++; continue;}
+            if (edits.keySet().stream().noneMatch(key -> key.startsWith(c.getType()+"->"))) {
+                pool.internClass(c);
+                continue;
+            }
+            List<Method> next = new ArrayList<>();
+            for (Method m:c.getMethods()) {
+                String id = m.toString();
+                next.add(todo.remove(id) ? edits.get(id) : m);
+            }
+            List<Field> fields = new ArrayList<>();
+            c.getFields().forEach(fields::add);
+            pool.internClass(new ImmutableClassDef(c.getType(),c.getAccessFlags(),c.getSuperclass(),
+                    c.getInterfaces(),c.getSourceFile(),c.getAnnotations(),fields,next));
+        }
+        require(todo.isEmpty() && helpers==(undo && extra!=null ? 1 : 0), "unresolved edits "+todo+" helpers="+helpers);
+        if (extra!=null) pool.internClass(extra);
+        require(!pool.hasOverflowed(), "dex reference overflow");
+        MemoryDataStore store = new MemoryDataStore();
+        try { pool.writeTo(store); return store.getData(); } finally { store.close(); }
+    }
+
+    // The hidden-API stream is indexed by class and by encoded member order.
+    static void compareOrder(DexFile before, DexFile after) {
+        var out = after.getClasses().iterator();
+        for (ClassDef c:before.getClasses()) {
+            ClassDef d = out.next();
+            require(c.getType().equals(d.getType()), "class order "+c);
+            sameOrder(c.getStaticFields(),d.getStaticFields());
+            sameOrder(c.getInstanceFields(),d.getInstanceFields());
+            sameOrder(c.getDirectMethods(),d.getDirectMethods());
+            sameOrder(c.getVirtualMethods(),d.getVirtualMethods());
+        }
+        require(!out.hasNext(),"extra classes");
+    }
+
+    static void sameOrder(Iterable<?> a, Iterable<?> b) {
+        var out = b.iterator();
+        for (Object item:a) require(item.toString().equals(out.next().toString()),"member order "+item);
+        require(!out.hasNext(),"extra members");
+    }
+
+    public static void main(String[] args) throws Exception {
+        boolean phone = "telephony-common".equals(args[0]);
+        require(phone || "oplus-services".equals(args[0]),"unknown component");
+        var required = phone ? RADIO : BATTERY;
+        DexFile source = DexFileFactory.loadDexFile(new File(args[1]),null);
+        Map<String,Method> originals = find(source, required);
+        Map<String,Method> edits = new TreeMap<>();
+        List<String> errors = new ArrayList<>();
+        ClassDef client = null;
+        if (!phone) {
+            var extras = DexFileFactory.loadDexFile(new File(args[3]),null).getClasses();
+            require(extras.size()==1, "only the MiCharge client may be added");
+            client = extras.iterator().next();
+            require(client.getType().equals(CLIENT), "client type");
+            try { permission(find(source,Set.of(GUARD,ENROLL))); }
+            catch (RuntimeException e) { errors.add("permission / enrollment: "+e); }
+        }
+        for (String id:required) {
+            try {
+                require(originals.containsKey(id),"missing");
+                edits.put(id,edit(originals.get(id)));
+            } catch (RuntimeException e) { errors.add(id+": "+e); }
+        }
+        require(errors.isEmpty(),String.join("\n",errors));
+        byte[] output = encode(source, edits, client, false);
+        Files.write(Path.of(args[2]),output,StandardOpenOption.CREATE_NEW);
+        DexFile result = DexFileFactory.loadDexFile(new File(args[2]),null);
+        if (phone) compareOrder(source,result);
+        else {
+            var checked = find(result,Set.of(GUARD,ENROLL,ADDITIONAL));
+            permission(checked);
+            notifySite(new MutableMethodImplementation(checked.get(ADDITIONAL).getImplementation()),true);
+        }
+        require(result.getClasses().size()==source.getClasses().size()+(phone ? 0 : 1),"class count");
+        // Undo exactly our edits in the decoded output. Everything else must
+        // match a canonical re-encoding of the pinned input, including methods,
+        // fields, attributes, catch ranges, debug info and hidden API flags.
+        // Compare with the same client on both sides. Its string references
+        // can promote const-string to const-string/jumbo in either assembly.
+        // Equal pools make that encoding change deterministic and testable.
+        byte[] before = encode(source, Map.of(), client, false);
+        byte[] restored = encode(result, originals, client, true);
+        require(Arrays.equals(before,restored),"round-trip found unrelated dex changes");
+        System.out.println(args[0]+": verified "+edits.size()+" edits and "+source.getClasses().size()+" original classes");
+    }
+}

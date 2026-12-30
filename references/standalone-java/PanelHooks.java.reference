@@ -1,0 +1,93 @@
+import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.Opcode;
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x;
+import com.android.tools.smali.dexlib2.iface.*;
+import com.android.tools.smali.dexlib2.iface.instruction.*;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.writer.io.FileDataStore;
+import com.android.tools.smali.dexlib2.writer.pool.DexPool;
+import java.io.File;
+import java.util.*;
+
+/** Patch just the Global services classes2.dex, after its Context and manager are available. */
+public final class PanelHooks {
+    static final String COLOR = "Lcom/android/server/display/color/";
+    static final String SERVICE = COLOR + "ColorDisplayService;";
+    static final String PANEL = COLOR + "IshtarPanel;";
+    static final String MANAGER = COLOR + "DisplayTransformManager;";
+    static final String TARGET = "onDisplayColorModeChanged(I)V";
+    static final List<String> TYPES = List.of("Landroid/content/Context;", MANAGER, "I");
+
+    static Method patch(Method m) {
+        MutableMethodImplementation body = new MutableMethodImplementation(m.getImplementation());
+        var code = body.getInstructions();
+        // Pinned .300 donor. v0 is the DisplayTransformManager, v2 the Context, v5 the mode.
+        int index = 0;
+        while (index < code.size() && code.get(index).getLocation().getCodeAddress() < 0x21) index++;
+        if (body.getRegisterCount() != 6 || index < 5 || index >= code.size() ||
+                code.get(index).getLocation().getCodeAddress() != 0x21 ||
+                code.get(index-4).getOpcode() != Opcode.CHECK_CAST ||
+                ((OneRegisterInstruction)code.get(index-4)).getRegisterA() != 0 ||
+                !((ReferenceInstruction)code.get(index-4)).getReference().toString().equals(MANAGER) ||
+                !((ReferenceInstruction)code.get(index-2)).getReference().toString().equals(
+                        SERVICE+"->getContext()Landroid/content/Context;") ||
+                code.get(index-1).getOpcode() != Opcode.MOVE_RESULT_OBJECT ||
+                ((OneRegisterInstruction)code.get(index-1)).getRegisterA() != 2)
+            throw new IllegalStateException("Unexpected color service registers");
+        body.addInstruction(index, IshtarHooks.call(Opcode.INVOKE_STATIC, PANEL, "configure", TYPES, "I", 2, 0, 5));
+        body.addInstruction(index+1, new BuilderInstruction11x(Opcode.MOVE_RESULT, 5));
+        return new ImmutableMethod(SERVICE, m.getName(), m.getParameters(), "V", m.getAccessFlags(),
+                m.getAnnotations(), m.getHiddenApiRestrictions(), body);
+    }
+
+    public static void main(String[] args) throws Exception {
+        DexFile donor = DexFileFactory.loadDexFile(new File(args[0]), null);
+        DexFile helper = DexFileFactory.loadDexFile(new File(args[1]), null);
+        ClassDef panel = IshtarHooks.single(helper, PANEL);
+        if (panel == null || helper.getClasses().size() != 1 || IshtarHooks.single(donor, PANEL) != null)
+            throw new IllegalStateException("Panel classes");
+        DexPool pool = new DexPool(donor.getOpcodes());
+        int count = 0;
+        for (ClassDef cls : donor.getClasses()) {
+            if (!cls.getType().equals(SERVICE)) { pool.internClass(cls); continue; }
+            List<Method> methods = new ArrayList<>();
+            for (Method m : cls.getMethods()) {
+                if (IshtarHooks.signature(m).equals(TARGET)) { m = patch(m); count++; }
+                methods.add(m);
+            }
+            pool.internClass(new ImmutableClassDef(SERVICE, cls.getAccessFlags(), cls.getSuperclass(),
+                    cls.getInterfaces(), cls.getSourceFile(), cls.getAnnotations(), cls.getFields(), methods));
+        }
+        pool.internClass(panel);
+        if (count != 1 || pool.hasOverflowed()) throw new IllegalStateException("Missing or oversized panel patch");
+        FileDataStore store = new FileDataStore(new File(args[2]));
+        try { pool.writeTo(store); } finally { store.close(); }
+        DexFile rebuilt = DexFileFactory.loadDexFile(new File(args[2]), null);
+        if (rebuilt.getClasses().size() != donor.getClasses().size()+1 || IshtarHooks.single(rebuilt, PANEL) == null)
+            throw new IllegalStateException("Rebuilt classes");
+        int hooks = 0;
+        for (Method m : IshtarHooks.single(rebuilt, SERVICE).getMethods()) {
+            if (!IshtarHooks.signature(m).equals(TARGET)) continue;
+            List<Instruction> code = new ArrayList<>();
+            m.getImplementation().getInstructions().forEach(code::add);
+            for (int i=0; i<code.size(); i++) {
+                Instruction x = code.get(i);
+                if (x.getOpcode()!=Opcode.INVOKE_STATIC) continue;
+                MethodReference ref = (MethodReference)((ReferenceInstruction)x).getReference();
+                if (!ref.getDefiningClass().equals(PANEL)) continue;
+                FiveRegisterInstruction call = (FiveRegisterInstruction)x;
+                if (!ref.getName().equals("configure") || !ref.getParameterTypes().equals(TYPES) ||
+                        !ref.getReturnType().equals("I") || call.getRegisterC()!=2 || call.getRegisterD()!=0 ||
+                        call.getRegisterE()!=5 || code.get(i+1).getOpcode()!=Opcode.MOVE_RESULT ||
+                        ((OneRegisterInstruction)code.get(i+1)).getRegisterA()!=5)
+                    throw new IllegalStateException("Invalid panel call");
+                hooks++;
+            }
+        }
+        if (hooks != 1) throw new IllegalStateException("Panel hook count");
+        System.out.println("Verified ishtar color service mapping");
+    }
+}

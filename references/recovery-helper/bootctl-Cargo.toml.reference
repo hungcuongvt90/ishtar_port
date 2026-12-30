@@ -1,0 +1,15 @@
+[package]
+name = "ishtar-bootctl"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1"
+skyward-binder = { path = "../../skyward-src/skyward-src/crates/skyward-binder" }
+skyward-vab = { path = "../../skyward-src/skyward-src/crates/skyward-vab" }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+strip = true

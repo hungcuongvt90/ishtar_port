@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <color name="ishtar_permission_text">#e6000000</color>
+  <color name="ishtar_permission_detail">#99000000</color>
+  <color name="ishtar_permission_surface">#ffffffff</color>
+  <color name="ishtar_permission_neutral">#0f000000</color>
+  <color name="ishtar_permission_ripple">#14000000</color>
+</resources>

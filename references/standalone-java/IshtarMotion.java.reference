@@ -1,0 +1,23 @@
+package android.hardware;
+
+/** Three alternating linear acceleration peaks along a consistent direction. */
+final class IshtarMotion {
+    private float x, y, z;
+    private int peaks;
+    private long last, start, cooldown;
+    boolean sample(long nanos, float[] v) {
+        if (v == null || v.length < 3 || nanos < cooldown) return false;
+        float magnitude = (float)Math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]);
+        if (!Float.isFinite(magnitude) || magnitude < 12f) return false;
+        if (nanos - last > 330000000L || nanos - start > 720000000L) peaks = 0;
+        if (peaks > 0 && (nanos - last < 65000000L || (x*v[0]+y*v[1]+z*v[2])/magnitude > -.68f))
+            return false;
+        if (peaks == 0) start = nanos;
+        x=v[0]/magnitude; y=v[1]/magnitude; z=v[2]/magnitude;
+        last = nanos;
+        if (++peaks < 3) return false;
+        peaks = 0;
+        cooldown = nanos + 1600000000L;
+        return true;
+    }
+}

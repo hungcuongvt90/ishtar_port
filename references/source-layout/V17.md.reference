@@ -1,0 +1,86 @@
+# Global ColorOS 17 Skyward V17 for Xiaomi 13 Ultra
+
+V17 retains the verified V16 changes and adds a targeted OPPO Cloud startup repair, a Google Photos process-local Pixel XL identity and corrected system package timestamps. Only the system and vbmeta_system payloads change among the 14 bundled images. Account data, photos, rules, consent and the VN device region are preserved.
+
+## Cloud startup repair
+
+The installed V16 Cloud APK was the original signed CN 11.0.30, but Android still reported the former Global 11.0.32 metadata. Its routing cache referenced a Global class absent from the CN APK. The crash occurred while creating CloudHeytapApplication.
+
+Before the Cloud application attaches its context, V17 checks only SP_AROUTER_CACHE against the current APK class loader. If the routing entries are incompatible, it removes ROUTER_MAP, LAST_VERSION_NAME and LAST_VERSION_CODE. Cloud then rebuilds its own routes. Other preference keys, account tokens, databases and blocklists remain intact. Valid caches are left unchanged.
+
+The prior tar writer forced the January 1, 2009 timestamp even when the image builder requested a newer date. The incremental EROFS builder also loads the original superblock date. V17 passes the timestamp through the tar writer and uses --mkfs-time with --preserve-mtime to retain it. It verifies replacement APKs, their parent directories and framework.jar at December 29, 2026, midnight UTC. This gives Android changed package timestamps to rescan. The verification explicitly uses UTC on every host. A regression test reads back both the APK and directory timestamps from a real incremental image.
+
+The isolated phone test reproduced the original missing-route crash with disposable preferences, performed the targeted repair and initialized the actual CN router successfully. It confirmed a nonempty rebuilt CN route set, preservation of an unrelated sentinel and an unchanged valid cache on repeat. No real Cloud preferences were edited during the test. Full application startup, account region eligibility and restoration of the cloud blocklist require a V17 boot and remain unverified. No restore was started.
+
+## Google Photos
+
+The framework applies these five identity values only to com.google.android.apps.photos and its ordinary child processes sharing the application UID.
+
+| Field | Value |
+| --- | --- |
+| MANUFACTURER | Google |
+| BRAND | google |
+| MODEL | Pixel XL |
+| DEVICE | marlin |
+| PRODUCT | marlin |
+
+The hook runs before attachBaseContext. It uses runtime-provided static field locations, verifies the writes and attempts rollback if a write fails. The Android version, API level, build fingerprint, supported ABIs and global device properties stay unchanged. Other application processes retain their existing identity.
+
+The isolated on-phone test passed all five values, package and process scoping, and unchanged OS and ABI checks. The first reflection implementation failed on this device and was replaced before packaging. Actual Google Photos recognition and its server response require a V17 boot. A local identity change does not establish backup or storage entitlement. No unlimited storage benefit is promised.
+
+Google Photos was installed by the user and remains a data application. V17 does not bundle or replace its APK. The CN ColorOS Gallery is already the existing Photos application, with its existing launcher entry. A second CN Gallery icon is not added.
+
+## Retained V16 changes
+
+- The three panel color profiles retain the visual correction for the aged panel and preserve other manual RGB choices. This correction was not measured with a colorimeter.
+- QHD+ uses 1440 × 3200 at 560 dpi. FHD+ uses 1080 × 2400 at 420 dpi. Auto remains available and an unset resolution choice defaults to QHD+.
+- Fingerprint idle ridges, white active capture illumination and geometry for both resolutions are retained.
+- Shake to launch retains the scoped Xiaomi sensor fallback. The feature stays Off as requested.
+- Signed CN Cloud, Block & Filter, Gallery, AIUnit with its three matching libraries and Find My Phone are retained. The Global account application and VN device region stay unchanged.
+- Gallery AI feature declarations remain enabled. Consent, model downloads, account eligibility and server availability still apply. AI editing has not been verified.
+- Android Auto retains native Customize launcher rows for visible phone launcher components and the experimental parked discovery fallback. Driving video protections and vehicle eligibility checks remain enabled. APK updates can change the internal adapter and affect compatibility.
+- Wireless prerequisites remain in place. Actual dashboard behavior, wireless pairing and projection after the phone dims require a connected head unit and remain unverified. No permanent wake lock is added.
+
+See V16.md for the underlying profile values, component versions and detailed limitations.
+
+## Packing scripts
+
+pack_v17.py runs the complete build from retained, pinned inputs. It compiles the framework, runs the host test suite and the isolated Android probe, builds and signs the system image, verifies package timestamps, audits the completed recovery ZIP and optionally copies it to Download. It never starts installation, changes the active slot or reboots.
+
+The low-level skyward_v17.py also rejects a build whose source or binary hashes differ from the successful phone probe. It checks the changed package timestamps directly in the image. It verifies that the framework in the system image matches the tested build. Source archive identity, manifest offsets, installer contents, tool identity, image digests, ZIP CRCs and fixed archive length are checked before publication.
+
+Use an explicit phone serial, a fresh work directory and an unused output filename. The original V16 ZIP and donor images are left unchanged. The retained workspace and toolchain described in V16.md are required. Run this from the project directory to create a separate rebuild without replacing the released V17 ZIP.
+
+
+```sh
+python3 -Bu ishtar-port/pack_v17.py \
+  --serial 41da8b44 \
+  --work .ishtar-work/v17-rebuild \
+  --output patched/ishtar-V17-rebuild.zip \
+  --push
+```
+
+A failed required stage stops the driver before later stages. Stage logs are written in the chosen work directory. Copying validates the host checksum, stages a new file in Download, verifies its length and SHA-256 on the phone and renames it only after success. An existing destination is preserved unless it already matches the verified ZIP.
+
+## Recovery installation and remaining checks
+
+The user installs the ZIP through Skyward recovery. The installer targets the slot opposite the running recovery, verifies writes and selects the verified target for the next boot. Both slot maps share logical system storage on this phone. Switching slots alone is insufficient to restore an earlier system. Retain the verified V16 archive and an independent data backup. No data wipe is requested.
+
+After a successful installation, check Cloud startup and Preferences eligibility, then confirm the existing cloud blocklist before requesting a restore. Verify Google Photos identity and the backup screen separately. Check Gallery access and AI consent, the display modes, fingerprint unlock, resolution switching and the Off state of shake to launch. Test Android Auto with the car parked. These live application and hardware checks cannot be completed by the isolated probe.
+
+## Release verification
+
+The completed V17 archive is patched/ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V17.zip. It contains 9,932,336,783 bytes. Its SHA-256 is 20dc772618e6f84b1aae1748f7341661913c2a8ac19f8b447d39b6fc957628aa.
+
+All 125 host tests and the isolated on-phone Cloud and identity probe passed. The system comparison verified all 12,168 tree nodes and their attributes. AVB signatures, descriptors and hash trees, the independent filesystem check and all 11 selected APK, directory and framework timestamps passed. The final ZIP audit verified all 14 image payloads, manifest offsets, installer, unchanged helper and boot control tools, archive length and CRCs. Only system and vbmeta_system were replaced. Logs and the probe receipt are retained in .ishtar-work/v17.
+
+| Built file | SHA-256 |
+| --- | --- |
+| framework.jar | 4b93ce859c47897de1b1c920d8c96ce6164af7fef6349a35bcc69e0bc16eed92 |
+| services.jar | 915ebb4bc9b7107183c5348f173ac64176deb6635299bb553bacf5619f54ecd3 |
+| system.img | 271a010710b067e298981798ee76b129b6b9036c82dcd427212cb2b0f51dffbd |
+| vbmeta_system.img | 80a1399ce77e68d0ae56ff089b64383ff490ecfab084c82c0459caac26bcb367 |
+
+The phone remained booted in V16 on slot B during these checks. V17 has not been installed or booted. The live application, account, AI, display, fingerprint and head-unit limitations described above still apply.
+
+The complete ZIP was copied to /sdcard/Download/ on December 29, 2026. The phone SHA-256 matched the host release digest above. No installation, slot change or reboot was started.

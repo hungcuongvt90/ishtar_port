@@ -1,0 +1,70 @@
+#!/sbin/sh
+# Skyward supplies the same seekable FUSE path for local files and sideload.
+OUTFD=$2
+ARCHIVE=$3
+say() {
+    if [ -n "$OUTFD" ]; then
+        printf 'ui_print %s\nui_print\n' "$1" >"/proc/self/fd/$OUTFD"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+fail() { say "Installation stopped - $1"; exit 1; }
+[ "$1" = 3 ] || fail 'Expected recovery API 3'
+(set -o pipefail) 2>/dev/null || fail 'Missing shell pipefail'
+set -o pipefail
+[ -f "$ARCHIVE" ] && [ -r "$ARCHIVE" ] || fail 'Missing seekable package'
+case "$4" in
+    --probe-only) ;;
+    ''|retry) [ "$ARCHIVE" = /sideload/package.zip ] || fail 'Use Skyward Install' ;;
+    *) fail 'Unknown option' ;;
+esac
+say 'ColorOS 17 Global ishtar V14'
+umask 077
+work=$(mktemp -d /tmp/ishtar-v14.XXXXXX) || fail 'Cannot create RAM directory'
+case "$work" in /tmp/ishtar-v14.??????) ;; *) fail 'Invalid RAM directory' ;; esac
+cleanup() {
+    for f in helper bootctl manifest; do
+        if [ -f "$work/$f" ]; then rm "$work/$f"; fi
+    done
+    rmdir "$work"
+}
+trap cleanup EXIT
+raw_seek() { dd if="$ARCHIVE" bs=1048576 iflag=skip_bytes,count_bytes skip="$1" count="$2" 2>/dev/null; }
+raw_seek @HELPER_OFFSET@ @HELPER_SIZE@ > "$work/helper" || fail 'Cannot extract helper'
+raw_seek @BOOTCTL_OFFSET@ @BOOTCTL_SIZE@ > "$work/bootctl" || fail 'Cannot extract bootctl'
+raw_seek @MANIFEST_OFFSET@ @MANIFEST_SIZE@ > "$work/manifest" || fail 'Cannot extract manifest'
+check() {
+    actual=$(sha256sum "$work/$1") || fail "Cannot hash $1"
+    [ "${actual%% *}" = "$2" ] || fail "$1 checksum mismatch"
+}
+check helper @HELPER_HASH@
+check bootctl @BOOTCTL_HASH@
+check manifest @MANIFEST_HASH@
+chmod 700 "$work/helper" "$work/bootctl" || fail 'Cannot prepare ARM64 tools'
+current=$("$work/bootctl" get-current-slot) || fail 'Cannot identify running slot'
+active=$("$work/bootctl" get-active-boot-slot) || fail 'Boot control unavailable before installation'
+case "$active" in 0|1) ;; *) fail 'Unexpected next slot' ;; esac
+case "$current" in
+    0) target=1; name=B ;;
+    1) target=0; name=A ;;
+    *) fail 'Unexpected recovery slot' ;;
+esac
+say "Recovery slot $current, next boot $active. Target slot $name. System storage is shared."
+if [ "$4" = --probe-only ]; then
+    say 'Boot control probe passed. No writes.'
+    exit 0
+fi
+[ "$(stat -c %s "$ARCHIVE")" = '@ZIP_LENGTH@' ] || fail 'Package size mismatch'
+run_helper() { "$work/helper" --mode "$1" --target "$target" --zip "$ARCHIVE" --manifest "$work/manifest"; }
+run_helper preflight || fail 'Preflight failed before writing'
+say "Checking and staging changes for slot $name. Keep USB connected."
+run_helper write || fail 'Staging or write failed. Stay in recovery.'
+say "Verifying all 14 images on slot $name."
+run_helper verify || fail 'Readback failed. Stay in recovery.'
+say "Verified all 14 images on slot $name."
+"$work/bootctl" set-active-boot-slot "$target" || fail "Slot $name verified but selection failed. Stay in recovery."
+selected=$("$work/bootctl" get-active-boot-slot) || fail 'Cannot read selection. Stay in recovery.'
+[ "$selected" = "$target" ] || fail 'Selection mismatch. Stay in recovery.'
+say "V14 verified. Slot $name selected for next boot. Staying in recovery."
+exit 0

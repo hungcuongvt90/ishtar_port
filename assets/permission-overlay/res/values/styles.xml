@@ -1,0 +1,151 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <style name="IshtarPermissionButton" parent="@android:style/Widget.DeviceDefault.Button.Borderless.Colored">
+    <item name="android:textSize">16sp</item>
+    <item name="android:textColor">@color/ishtar_permission_text</item>
+    <item name="android:background">@drawable/ishtar_permission_button</item>
+    <item name="android:backgroundTint">@null</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:gravity">center</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:paddingLeft">12dp</item>
+    <item name="android:paddingRight">12dp</item>
+    <item name="android:paddingTop">8dp</item>
+    <item name="android:paddingBottom">8dp</item>
+    <item name="android:layout_marginStart">16dp</item>
+    <item name="android:layout_marginEnd">16dp</item>
+    <item name="android:layout_marginTop">0dp</item>
+    <item name="android:layout_marginBottom">8dp</item>
+    <item name="android:maxLines">3</item>
+    <item name="android:singleLine">false</item>
+    <item name="android:stateListAnimator">@null</item>
+  </style>
+  <style name="PermissionGrantButton" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonTop" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonMiddle" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonBottom" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllow" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowAll" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowAllMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowAllExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowForeground" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowForegroundMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowForegroundExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowOneTime" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowOneTimeMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowOneTimeExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowSelected" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowSelectedMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonAllowSelectedExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonDeny" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonDenyMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonDenyExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonDontAllowMore" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonDontAllowMoreMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonDontAllowMoreExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonNoUpgrade" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonNoUpgradeMaterial3" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonNoUpgradeExpressive" parent="@style/IshtarPermissionButton" />
+  <style name="PermissionGrantButtonList" parent="">
+    <item name="android:orientation">vertical</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:showDividers">none</item>
+    <item name="android:paddingBottom">8dp</item>
+    <item name="android:paddingTop">12dp</item>
+  </style>
+  <style name="PermissionGrantButtonListMaterial3" parent="">
+    <item name="android:orientation">vertical</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:showDividers">none</item>
+    <item name="android:paddingBottom">8dp</item>
+    <item name="android:paddingTop">12dp</item>
+  </style>
+  <style name="PermissionGrantButtonListExpressive" parent="">
+    <item name="android:orientation">vertical</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:showDividers">none</item>
+    <item name="android:paddingBottom">8dp</item>
+    <item name="android:paddingTop">12dp</item>
+  </style>
+  <style name="PermissionGrantDialog" parent="">
+    <item name="android:orientation">vertical</item>
+    <item name="android:background">@drawable/ishtar_permission_dialog</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:showDividers">none</item>
+    <item name="android:paddingTop">16dp</item>
+    <item name="android:paddingBottom">8dp</item>
+  </style>
+  <style name="PermissionGrantDialogMaterial3" parent="">
+    <item name="android:orientation">vertical</item>
+    <item name="android:background">@drawable/ishtar_permission_dialog</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:showDividers">none</item>
+    <item name="android:paddingTop">16dp</item>
+    <item name="android:paddingBottom">8dp</item>
+  </style>
+  <style name="PermissionGrantContent" parent="">
+    <item name="android:orientation">vertical</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:paddingLeft">24dp</item>
+    <item name="android:paddingRight">24dp</item>
+    <item name="android:paddingTop">8dp</item>
+    <item name="android:paddingBottom">12dp</item>
+  </style>
+  <style name="PermissionGrantTitleMessage" parent="@android:style/TextAppearance.DeviceDefault.WindowTitle">
+    <item name="android:textSize">18sp</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textColor">@color/ishtar_permission_text</item>
+    <item name="android:gravity">center</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:paddingTop">8dp</item>
+    <item name="android:paddingBottom">8dp</item>
+    <item name="android:layout_marginBottom">8dp</item>
+  </style>
+  <style name="PermissionGrantDetailMessage" parent="@android:style/TextAppearance.DeviceDefault">
+    <item name="android:textSize">14sp</item>
+    <item name="android:textColor">@color/ishtar_permission_detail</item>
+    <item name="android:gravity">start</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:paddingStart">0dp</item>
+    <item name="android:paddingEnd">0dp</item>
+  </style>
+  <style name="PermissionGrantTitleMessageExpressive" parent="@android:style/TextAppearance.DeviceDefault.WindowTitle">
+    <item name="android:textSize">18sp</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textColor">@color/ishtar_permission_text</item>
+    <item name="android:gravity">center</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:paddingTop">8dp</item>
+    <item name="android:paddingBottom">8dp</item>
+    <item name="android:layout_marginBottom">8dp</item>
+  </style>
+  <style name="PermissionGrantDetailMessageExpressive" parent="@android:style/TextAppearance.DeviceDefault">
+    <item name="android:textSize">14sp</item>
+    <item name="android:textColor">@color/ishtar_permission_detail</item>
+    <item name="android:gravity">start</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:paddingStart">0dp</item>
+    <item name="android:paddingEnd">0dp</item>
+  </style>
+  <style name="PermissionGrantSingleton" parent="">
+    <item name="android:gravity">bottom|center_horizontal</item>
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+  </style>
+</resources>

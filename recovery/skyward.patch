@@ -1,0 +1,2159 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 749d0ff..5f515f4 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2560,6 +2560,7 @@ dependencies = [
+  "sha2 0.10.9",
+  "skyward-binder",
+  "skyward-block",
++ "skyward-sys",
+ ]
+ 
+ [[package]]
+diff --git a/crates/skyward-bootimg/src/image.rs b/crates/skyward-bootimg/src/image.rs
+index 49e5c0d..affd547 100644
+--- a/crates/skyward-bootimg/src/image.rs
++++ b/crates/skyward-bootimg/src/image.rs
+@@ -1,10 +1,37 @@
+-use abootimg_oxide::{binrw::io::Cursor, Header, HeaderV3};
+-use anyhow::{anyhow, bail, Context, Result};
++use abootimg_oxide::{Header, HeaderV3, binrw::io::Cursor};
++use anyhow::{Context, Result, anyhow, bail};
+ use std::fs;
+ use std::path::Path;
+ 
+ const PAGE: usize = 4096;
+ 
++/// Parse an Android boot header, allowing Xiaomi's version-4 form that
++/// declares the version-3 header length (1580) while retaining the v4
++/// signature-size field at byte 1580. The Android format's canonical v4
++/// length is 1584, which `abootimg-oxide` correctly requires for ordinary
++/// images. This narrow compatibility case is needed for ishtar's recovery
++/// partition and must not relax any other header validation.
++pub fn parse_header(bytes: &[u8]) -> Result<Header> {
++    const HEADER_SIZE_AT: usize = 20;
++    const HEADER_VERSION_AT: usize = 40;
++    let mut compatible;
++    let bytes = if bytes.starts_with(b"ANDROID!")
++        && bytes
++            .get(HEADER_VERSION_AT..HEADER_VERSION_AT + 4)
++            .is_some_and(|b| u32::from_le_bytes(b.try_into().unwrap()) == 4)
++        && bytes
++            .get(HEADER_SIZE_AT..HEADER_SIZE_AT + 4)
++            .is_some_and(|b| u32::from_le_bytes(b.try_into().unwrap()) == 1580)
++    {
++        compatible = bytes.to_vec();
++        compatible[HEADER_SIZE_AT..HEADER_SIZE_AT + 4].copy_from_slice(&1584u32.to_le_bytes());
++        &compatible
++    } else {
++        bytes
++    };
++    Header::parse(&mut Cursor::new(bytes)).context("header")
++}
++
+ /// A boot image with header version 3 or 4 (`boot`, `init_boot`, `recovery`)
+ /// split into its header, kernel and ramdisk.
+ pub struct BootImage {
+@@ -15,7 +42,10 @@ pub struct BootImage {
+ 
+ fn section(bytes: &[u8], at: usize, len: u32, what: &str) -> Result<Vec<u8>> {
+     let end = at + len as usize;
+-    bytes.get(at..end).map(<[u8]>::to_vec).ok_or_else(|| anyhow!("{what} runs past the end of the image"))
++    bytes
++        .get(at..end)
++        .map(<[u8]>::to_vec)
++        .ok_or_else(|| anyhow!("{what} runs past the end of the image"))
+ }
+ 
+ impl BootImage {
+@@ -27,13 +57,30 @@ impl BootImage {
+     /// The image `bytes` hold, as a partition holds it: the image, then
+     /// whatever fills the partition after it.
+     pub fn parse(bytes: &[u8]) -> Result<Self> {
+-        let header = match Header::parse(&mut Cursor::new(bytes)).context("header")? {
++        let header = match parse_header(bytes)? {
+             Header::V3(h) => h,
+-            Header::V0(h) => bail!("header version {} predates the ramdisk-only layout", h.header_version()),
++            Header::V0(h) => bail!(
++                "header version {} predates the ramdisk-only layout",
++                h.header_version()
++            ),
+         };
+-        let kernel = section(bytes, HeaderV3::kernel_position(), header.kernel_size, "kernel")?;
+-        let ramdisk = section(bytes, header.ramdisk_position(), header.ramdisk_size, "ramdisk")?;
+-        Ok(BootImage { header, kernel, ramdisk })
++        let kernel = section(
++            bytes,
++            HeaderV3::kernel_position(),
++            header.kernel_size,
++            "kernel",
++        )?;
++        let ramdisk = section(
++            bytes,
++            header.ramdisk_position(),
++            header.ramdisk_size,
++            "ramdisk",
++        )?;
++        Ok(BootImage {
++            header,
++            kernel,
++            ramdisk,
++        })
+     }
+ 
+     /// The image with sizes taken from its parts. A version 4 header keeps its
+@@ -58,3 +105,29 @@ impl BootImage {
+ fn pad(out: &mut Vec<u8>) {
+     out.resize(out.len().div_ceil(PAGE) * PAGE, 0);
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use abootimg_oxide::OsVersionPatch;
++
++    #[test]
++    fn reads_ishtar_v4_header_declared_as_1580_bytes() {
++        let image = BootImage {
++            header: HeaderV3 {
++                kernel_size: 0,
++                ramdisk_size: 4,
++                osversionpatch: OsVersionPatch(0),
++                cmdline: Box::new([0; 1536]),
++                v4_signature_size: Some(0),
++            },
++            kernel: Vec::new(),
++            ramdisk: b"test".to_vec(),
++        };
++        let mut bytes = image.to_bytes().unwrap();
++        bytes[20..24].copy_from_slice(&1580u32.to_le_bytes());
++        let read = BootImage::parse(&bytes).unwrap();
++        assert_eq!(read.header.header_version(), 4);
++        assert_eq!(read.ramdisk, b"test");
++    }
++}
+diff --git a/crates/skyward-bootimg/src/lib.rs b/crates/skyward-bootimg/src/lib.rs
+index b35dff4..373fbf3 100644
+--- a/crates/skyward-bootimg/src/lib.rs
++++ b/crates/skyward-bootimg/src/lib.rs
+@@ -5,5 +5,5 @@
+ mod image;
+ mod ramdisk;
+ 
+-pub use image::BootImage;
+-pub use ramdisk::{lz4_legacy, Entry, Ramdisk};
++pub use image::{BootImage, parse_header};
++pub use ramdisk::{Entry, LegacyLz4Decoder, Ramdisk, lz4_legacy};
+diff --git a/crates/skyward-bootimg/src/ramdisk.rs b/crates/skyward-bootimg/src/ramdisk.rs
+index a266fa3..35db6f0 100644
+--- a/crates/skyward-bootimg/src/ramdisk.rs
++++ b/crates/skyward-bootimg/src/ramdisk.rs
+@@ -1,4 +1,4 @@
+-use anyhow::{bail, Context, Result};
++use anyhow::{Context, Result, bail};
+ use cpio::{NewcBuilder, NewcReader};
+ use std::ffi::{CString, OsStr};
+ use std::fs;
+@@ -32,6 +32,78 @@ const S_IFBLK: u32 = 0o060000;
+ const S_IFIFO: u32 = 0o010000;
+ const S_IFSOCK: u32 = 0o140000;
+ 
++/// The legacy LZ4 framing's magic number.
++const LZ4_LEGACY_MAGIC: u32 = 0x184C_2102;
++/// Android's kernel accepts legacy LZ4 blocks of at most 8 MiB unpacked.
++const LZ4_LEGACY_BLOCK: usize = 8 << 20;
++const LZ4_LEGACY_COMPRESSED_MAX: usize = LZ4_LEGACY_BLOCK + LZ4_LEGACY_BLOCK / 255 + 16;
++
++/// Streams Android's legacy LZ4 blocks without treating them as standard
++/// LZ4 frames. Their little-endian length is the compressed block length.
++pub struct LegacyLz4Decoder<R> {
++    inner: R,
++    decoded: Vec<u8>,
++    position: usize,
++}
++
++impl<R: Read> LegacyLz4Decoder<R> {
++    pub fn new(mut inner: R) -> std::io::Result<Self> {
++        let mut magic = [0; 4];
++        inner.read_exact(&mut magic)?;
++        if u32::from_le_bytes(magic) != LZ4_LEGACY_MAGIC {
++            return Err(std::io::Error::new(
++                std::io::ErrorKind::InvalidData,
++                "invalid Android legacy LZ4 magic",
++            ));
++        }
++        Ok(Self {
++            inner,
++            decoded: Vec::new(),
++            position: 0,
++        })
++    }
++
++    fn next_block(&mut self) -> std::io::Result<bool> {
++        let mut length = [0; 4];
++        if self.inner.read(&mut length[..1])? == 0 {
++            return Ok(false);
++        }
++        self.inner.read_exact(&mut length[1..])?;
++        let length = u32::from_le_bytes(length) as usize;
++        if length == 0 || length > LZ4_LEGACY_COMPRESSED_MAX {
++            return Err(std::io::Error::new(
++                std::io::ErrorKind::InvalidData,
++                "invalid Android legacy LZ4 block length",
++            ));
++        }
++        let mut compressed = vec![0; length];
++        self.inner.read_exact(&mut compressed)?;
++        self.decoded.resize(LZ4_LEGACY_BLOCK, 0);
++        let size = lz4_flex::block::decompress_into(&compressed, &mut self.decoded)
++            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
++        self.decoded.truncate(size);
++        self.position = 0;
++        Ok(true)
++    }
++}
++
++impl<R: Read> Read for LegacyLz4Decoder<R> {
++    fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
++        if output.is_empty() {
++            return Ok(0);
++        }
++        while self.position == self.decoded.len() {
++            if !self.next_block()? {
++                return Ok(0);
++            }
++        }
++        let size = output.len().min(self.decoded.len() - self.position);
++        output[..size].copy_from_slice(&self.decoded[self.position..self.position + size]);
++        self.position += size;
++        Ok(size)
++    }
++}
++
+ /// The permissions a stock ramdisk gives its links, such as the commands
+ /// in system/bin that stand for toybox.
+ const LINK_MODE: u32 = 0o755;
+@@ -53,7 +125,9 @@ impl Ramdisk {
+     /// boot images carry.
+     pub fn decode(compressed: &[u8]) -> Result<Self> {
+         let mut cpio = Vec::new();
+-        lz4_flex::frame::FrameDecoder::new(compressed).read_to_end(&mut cpio).context("lz4 decode")?;
++        LegacyLz4Decoder::new(compressed)?
++            .read_to_end(&mut cpio)
++            .context("lz4 decode")?;
+         let mut entries = Vec::new();
+         let mut rest = Cursor::new(cpio.as_slice());
+         loop {
+@@ -73,7 +147,8 @@ impl Ramdisk {
+                 rdev: (e.rdev_major(), e.rdev_minor()),
+                 data: Vec::with_capacity(e.file_size() as usize),
+             };
+-            r.read_to_end(&mut entry.data).with_context(|| format!("cpio data of {}", entry.name))?;
++            r.read_to_end(&mut entry.data)
++                .with_context(|| format!("cpio data of {}", entry.name))?;
+             entries.push(entry);
+             rest = r.finish().context("cpio entry end")?;
+         }
+@@ -91,7 +166,8 @@ impl Ramdisk {
+     pub fn archive(&self) -> Result<Vec<u8>> {
+         let mut cpio = Vec::new();
+         for (ino, e) in self.entries.iter().enumerate() {
+-            let size = u32::try_from(e.data.len()).with_context(|| format!("{} is too large", e.name))?;
++            let size =
++                u32::try_from(e.data.len()).with_context(|| format!("{} is too large", e.name))?;
+             let mut w = NewcBuilder::new(&e.name)
+                 .ino(300_000 + ino as u32)
+                 .mode(e.mode)
+@@ -179,7 +255,9 @@ impl Ramdisk {
+             match self.find(&parent) {
+                 Some(e) if e.is_dir() => {}
+                 Some(_) => bail!("{parent} is not a directory"),
+-                None => self.entries.push(root_entry(&parent, S_IFDIR | 0o755, Vec::new())),
++                None => self
++                    .entries
++                    .push(root_entry(&parent, S_IFDIR | 0o755, Vec::new())),
+             }
+         }
+         self.entries.push(root_entry(name, mode, data));
+@@ -189,7 +267,17 @@ impl Ramdisk {
+ 
+ fn root_entry(name: &str, mode: u32, data: Vec<u8>) -> Entry {
+     let nlink = if mode & S_IFMT == S_IFDIR { 2 } else { 1 };
+-    Entry { name: name.to_string(), mode, uid: 0, gid: 0, mtime: 0, nlink, dev: (0, 0), rdev: (0, 0), data }
++    Entry {
++        name: name.to_string(),
++        mode,
++        uid: 0,
++        gid: 0,
++        mtime: 0,
++        nlink,
++        dev: (0, 0),
++        rdev: (0, 0),
++        data,
++    }
+ }
+ 
+ fn c_path(path: &Path) -> Result<CString> {
+@@ -215,12 +303,22 @@ fn unpack(e: &Entry, path: &Path) -> Result<()> {
+     };
+     match kind {
+         S_IFDIR if kept => {}
+-        S_IFDIR => fs::DirBuilder::new().mode(mode).create(path).context("make the folder")?,
++        S_IFDIR => fs::DirBuilder::new()
++            .mode(mode)
++            .create(path)
++            .context("make the folder")?,
+         S_IFREG => {
+-            let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(mode).open(path).context("make the file")?;
++            let mut file = fs::OpenOptions::new()
++                .write(true)
++                .create_new(true)
++                .mode(mode)
++                .open(path)
++                .context("make the file")?;
+             file.write_all(&e.data).context("write the file")?;
+         }
+-        S_IFLNK => std::os::unix::fs::symlink(OsStr::from_bytes(&e.data), path).context("make the link")?,
++        S_IFLNK => {
++            std::os::unix::fs::symlink(OsStr::from_bytes(&e.data), path).context("make the link")?
++        }
+         S_IFCHR | S_IFBLK | S_IFIFO | S_IFSOCK => {
+             let dev = libc::makedev(e.rdev.0 as _, e.rdev.1 as _);
+             if unsafe { libc::mknod(c_path(path)?.as_ptr(), e.mode as libc::mode_t, dev) } != 0 {
+@@ -244,20 +342,26 @@ fn unpack(e: &Entry, path: &Path) -> Result<()> {
+ /// Give `path` itself, a link or not, `mtime` as the time it was last
+ /// changed and read.
+ fn set_time(path: &Path, mtime: u32) -> Result<()> {
+-    let at = libc::timespec { tv_sec: mtime as libc::time_t, tv_nsec: 0 };
++    let at = libc::timespec {
++        tv_sec: mtime as libc::time_t,
++        tv_nsec: 0,
++    };
+     let times = [at, at];
+-    if unsafe { libc::utimensat(libc::AT_FDCWD, c_path(path)?.as_ptr(), times.as_ptr(), libc::AT_SYMLINK_NOFOLLOW) } != 0 {
++    if unsafe {
++        libc::utimensat(
++            libc::AT_FDCWD,
++            c_path(path)?.as_ptr(),
++            times.as_ptr(),
++            libc::AT_SYMLINK_NOFOLLOW,
++        )
++    } != 0
++    {
+         return Err(std::io::Error::last_os_error()).context("give it its time");
+     }
+     Ok(())
+ }
+ 
+ /// The legacy LZ4 framing's magic number.
+-const LZ4_LEGACY_MAGIC: u32 = 0x184C_2102;
+-/// The most a block of the legacy framing unpacks to; the kernel unpacks no
+-/// more of one.
+-const LZ4_LEGACY_BLOCK: usize = 8 << 20;
+-
+ /// `input` compressed in LZ4's legacy framing, the one the kernel's initramfs
+ /// unpacker reads: the magic number, then each 8 MiB of `input` as one LZ4
+ /// block with its compressed length before it. The kernel reads the ramdisks
+@@ -286,7 +390,10 @@ fn lz4_tool(input: &[u8]) -> Result<Vec<u8>> {
+     let input = input.to_vec();
+     let writer = std::thread::spawn(move || stdin.write_all(&input));
+     let out = child.wait_with_output().context("lz4")?;
+-    writer.join().expect("lz4 writer thread").context("feed lz4")?;
++    writer
++        .join()
++        .expect("lz4 writer thread")
++        .context("feed lz4")?;
+     if !out.status.success() {
+         bail!("lz4 exited with {}", out.status);
+     }
+@@ -299,8 +406,11 @@ mod tests {
+ 
+     #[test]
+     fn round_trip_keeps_metadata() {
+-        let mut rd = Ramdisk { entries: Vec::new() };
+-        rd.add("system/bin/recovery", 0o750, b"binary".to_vec()).unwrap();
++        let mut rd = Ramdisk {
++            entries: Vec::new(),
++        };
++        rd.add("system/bin/recovery", 0o750, b"binary".to_vec())
++            .unwrap();
+         rd.entries.push(Entry {
+             name: "dev/console".into(),
+             mode: 0o020600,
+@@ -314,16 +424,27 @@ mod tests {
+         });
+         let back = Ramdisk::decode(&rd.encode().unwrap()).unwrap();
+         let names: Vec<&str> = back.entries.iter().map(|e| e.name.as_str()).collect();
+-        assert_eq!(names, ["system", "system/bin", "system/bin/recovery", "dev/console"]);
++        assert_eq!(
++            names,
++            ["system", "system/bin", "system/bin/recovery", "dev/console"]
++        );
+         let bin = back.find("system/bin/recovery").unwrap();
+-        assert_eq!((bin.mode, bin.data.as_slice()), (S_IFREG | 0o750, b"binary".as_slice()));
++        assert_eq!(
++            (bin.mode, bin.data.as_slice()),
++            (S_IFREG | 0o750, b"binary".as_slice())
++        );
+         assert_eq!(back.find("dev/console").unwrap().rdev, (5, 1));
+         assert!(rd.add("system/bin/recovery", 0o644, Vec::new()).is_err());
+     }
+ 
+     /// What the reference `lz4` tool unpacks `packed` to.
+     fn unpacked_by_the_tool(packed: &[u8]) -> Vec<u8> {
+-        let mut child = Command::new("lz4").args(["-d", "-c"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
++        let mut child = Command::new("lz4")
++            .args(["-d", "-c"])
++            .stdin(Stdio::piped())
++            .stdout(Stdio::piped())
++            .spawn()
++            .unwrap();
+         let mut stdin = child.stdin.take().unwrap();
+         let input = packed.to_vec();
+         let writer = std::thread::spawn(move || stdin.write_all(&input));
+@@ -336,45 +457,92 @@ mod tests {
+     #[test]
+     fn a_legacy_stream_starts_with_its_magic_and_unpacks_whole() {
+         // Past one block of 8 MiB, compressible in places.
+-        let input: Vec<u8> = (0..20u32 << 20).map(|i| if i % 3 == 0 { (i / 7) as u8 } else { 0x5a }).collect();
++        let input: Vec<u8> = (0..20u32 << 20)
++            .map(|i| if i % 3 == 0 { (i / 7) as u8 } else { 0x5a })
++            .collect();
+         let packed = lz4_legacy(&input);
+         assert_eq!(packed[..4], [0x02, 0x21, 0x4c, 0x18]);
+         assert!(packed.len() < input.len());
+-        assert_eq!(unpacked_by_the_tool(&packed), input, "the reference tool reads it");
++        assert_eq!(
++            unpacked_by_the_tool(&packed),
++            input,
++            "the reference tool reads it"
++        );
+         let mut back = Vec::new();
+-        lz4_flex::frame::FrameDecoder::new(packed.as_slice()).read_to_end(&mut back).unwrap();
++        lz4_flex::frame::FrameDecoder::new(packed.as_slice())
++            .read_to_end(&mut back)
++            .unwrap();
+         assert_eq!(back, input);
+     }
+ 
+     #[test]
+     fn a_stream_after_the_vendor_ramdisk_is_read_on_into() {
+-        let mut vendor = Ramdisk { entries: Vec::new() };
+-        vendor.add("lib/modules/ufs_qcom.ko", 0o644, b"module".to_vec()).unwrap();
+-        let mut ours = Ramdisk { entries: Vec::new() };
++        let mut vendor = Ramdisk {
++            entries: Vec::new(),
++        };
++        vendor
++            .add("lib/modules/ufs_qcom.ko", 0o644, b"module".to_vec())
++            .unwrap();
++        let mut ours = Ramdisk {
++            entries: Vec::new(),
++        };
+         ours.add("init", 0o750, b"program".to_vec()).unwrap();
+-        let joined = [vendor.encode().unwrap(), lz4_legacy(&ours.archive().unwrap())].concat();
+-        assert_eq!(unpacked_by_the_tool(&joined), [vendor.archive().unwrap(), ours.archive().unwrap()].concat(), "both archives, one after the other");
++        let joined = [
++            vendor.encode().unwrap(),
++            lz4_legacy(&ours.archive().unwrap()),
++        ]
++        .concat();
++        assert_eq!(
++            unpacked_by_the_tool(&joined),
++            [vendor.archive().unwrap(), ours.archive().unwrap()].concat(),
++            "both archives, one after the other"
++        );
+     }
+ 
+     #[test]
+     fn a_link_is_kept_as_a_link_to_its_target() {
+-        let mut rd = Ramdisk { entries: Vec::new() };
+-        rd.add("system/bin/recovery", 0o750, b"binary".to_vec()).unwrap();
++        let mut rd = Ramdisk {
++            entries: Vec::new(),
++        };
++        rd.add("system/bin/recovery", 0o750, b"binary".to_vec())
++            .unwrap();
+         rd.link("system/bin/zstd", "recovery").unwrap();
+         rd.link("sbin/sh", "/system/bin/sh").unwrap();
+         let back = Ramdisk::decode(&rd.encode().unwrap()).unwrap();
+         let zstd = back.find("system/bin/zstd").unwrap();
+-        assert_eq!((zstd.mode, zstd.data.as_slice()), (S_IFLNK | LINK_MODE, b"recovery".as_slice()));
++        assert_eq!(
++            (zstd.mode, zstd.data.as_slice()),
++            (S_IFLNK | LINK_MODE, b"recovery".as_slice())
++        );
+         assert_eq!((zstd.uid, zstd.gid, zstd.nlink), (0, 0, 1));
+-        assert!(back.find("sbin").is_some_and(Entry::is_dir), "a missing folder is made");
+-        assert!(rd.link("system/bin/recovery", "zstd").is_err(), "a file is no link to point anew");
+-        assert!(rd.link("system/bin/recovery/7za", "recovery").is_err(), "a file holds no links");
++        assert!(
++            back.find("sbin").is_some_and(Entry::is_dir),
++            "a missing folder is made"
++        );
++        assert!(
++            rd.link("system/bin/recovery", "zstd").is_err(),
++            "a file is no link to point anew"
++        );
++        assert!(
++            rd.link("system/bin/recovery/7za", "recovery").is_err(),
++            "a file holds no links"
++        );
+     }
+ 
+     /// An entry owned by whoever runs the tests, who can give it that owner.
+     fn mine(name: &str, mode: u32, data: &[u8]) -> Entry {
+         let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
+-        Entry { name: name.into(), mode, uid, gid, mtime: 1_500_000_000, nlink: 1, dev: (0, 0), rdev: (0, 0), data: data.to_vec() }
++        Entry {
++            name: name.into(),
++            mode,
++            uid,
++            gid,
++            mtime: 1_500_000_000,
++            nlink: 1,
++            dev: (0, 0),
++            rdev: (0, 0),
++            data: data.to_vec(),
++        }
+     }
+ 
+     #[test]
+@@ -386,7 +554,10 @@ mod tests {
+         fs::write(root.join("init"), b"old program").unwrap();
+         fs::create_dir(root.join("skyward")).unwrap();
+         fs::write(root.join("skyward/system.toml"), b"id = \"test\"").unwrap();
+-        fs::DirBuilder::new().mode(0o700).create(root.join("dev")).unwrap();
++        fs::DirBuilder::new()
++            .mode(0o700)
++            .create(root.join("dev"))
++            .unwrap();
+         fs::write(root.join("etc"), b"a file").unwrap();
+         std::os::unix::fs::symlink("nowhere", root.join("bin")).unwrap();
+         let rd = Ramdisk {
+@@ -404,19 +575,48 @@ mod tests {
+         };
+         rd.unpack(root).unwrap();
+         let meta = |name: &str| fs::symlink_metadata(root.join(name)).unwrap();
+-        assert_eq!(fs::read_link(root.join("init")).unwrap(), Path::new("/system/bin/init"), "a link in the file's place");
+-        assert_eq!(fs::read(root.join("skyward/system.toml")).unwrap(), b"id = \"test\"", "what the archive leaves out stays");
+-        assert_eq!(meta("dev").permissions().mode() & 0o7777, 0o755, "a folder there stays, with the archive's mode");
+-        assert_eq!(fs::read_link(root.join("etc")).unwrap(), Path::new("/system/etc"), "a link in the file's place");
++        assert_eq!(
++            fs::read_link(root.join("init")).unwrap(),
++            Path::new("/system/bin/init"),
++            "a link in the file's place"
++        );
++        assert_eq!(
++            fs::read(root.join("skyward/system.toml")).unwrap(),
++            b"id = \"test\"",
++            "what the archive leaves out stays"
++        );
++        assert_eq!(
++            meta("dev").permissions().mode() & 0o7777,
++            0o755,
++            "a folder there stays, with the archive's mode"
++        );
++        assert_eq!(
++            fs::read_link(root.join("etc")).unwrap(),
++            Path::new("/system/etc"),
++            "a link in the file's place"
++        );
+         assert!(meta("bin").is_dir(), "a folder in the link's place");
+         assert_eq!(meta("bin").permissions().mode() & 0o7777, 0o751);
+-        assert_eq!(fs::read(root.join("system/bin/init")).unwrap(), b"new program");
++        assert_eq!(
++            fs::read(root.join("system/bin/init")).unwrap(),
++            b"new program"
++        );
+         assert_eq!(meta("system/bin/init").permissions().mode() & 0o7777, 0o750);
+         assert!(meta("system/bin/pipe").file_type().is_fifo());
+         for e in &rd.entries {
+             let m = meta(&e.name);
+-            assert_eq!(m.mtime(), 1_500_000_000, "{} has the archive's time", e.name);
+-            assert_eq!((m.uid(), m.gid()), (e.uid, e.gid), "{} has the archive's owner", e.name);
++            assert_eq!(
++                m.mtime(),
++                1_500_000_000,
++                "{} has the archive's time",
++                e.name
++            );
++            assert_eq!(
++                (m.uid(), m.gid()),
++                (e.uid, e.gid),
++                "{} has the archive's owner",
++                e.name
++            );
+         }
+     }
+ 
+@@ -425,15 +625,20 @@ mod tests {
+         let dir = tempfile::tempdir().unwrap();
+         fs::create_dir(dir.path().join("lib")).unwrap();
+         fs::write(dir.path().join("lib/modules.load"), b"").unwrap();
+-        let rd = Ramdisk { entries: vec![mine("lib", S_IFREG | 0o644, b"a file")] };
++        let rd = Ramdisk {
++            entries: vec![mine("lib", S_IFREG | 0o644, b"a file")],
++        };
+         assert!(rd.unpack(dir.path()).is_err());
+         assert!(dir.path().join("lib/modules.load").exists());
+     }
+ 
+     #[test]
+     fn a_link_already_there_is_pointed_anew_keeping_the_rest_of_its_entry() {
+-        let mut rd = Ramdisk { entries: Vec::new() };
+-        rd.add("system/bin/ziptool", 0o755, b"binary".to_vec()).unwrap();
++        let mut rd = Ramdisk {
++            entries: Vec::new(),
++        };
++        rd.add("system/bin/ziptool", 0o755, b"binary".to_vec())
++            .unwrap();
+         rd.entries.push(Entry {
+             name: "system/bin/unzip".into(),
+             mode: S_IFLNK | 0o755,
+@@ -449,8 +654,14 @@ mod tests {
+         rd.link("system/bin/unzip", "recovery").unwrap();
+         let back = Ramdisk::decode(&rd.encode().unwrap()).unwrap();
+         let unzip = back.find("system/bin/unzip").unwrap();
+-        assert_eq!((unzip.data.as_slice(), unzip.mode, unzip.gid), (b"recovery".as_slice(), S_IFLNK | 0o755, 2000));
++        assert_eq!(
++            (unzip.data.as_slice(), unzip.mode, unzip.gid),
++            (b"recovery".as_slice(), S_IFLNK | 0o755, 2000)
++        );
+         assert_eq!(back.entries.len(), count, "no second entry of the name");
+-        assert!(back.find("system/bin/ziptool").is_some(), "what it pointed to stays");
++        assert!(
++            back.find("system/bin/ziptool").is_some(),
++            "what it pointed to stays"
++        );
+     }
+ }
+diff --git a/crates/skyward-crypto/Cargo.toml b/crates/skyward-crypto/Cargo.toml
+index 23cb7b7..b2d5c5d 100644
+--- a/crates/skyward-crypto/Cargo.toml
++++ b/crates/skyward-crypto/Cargo.toml
+@@ -22,3 +22,4 @@ rusqlite = { version = "0.40.2", features = ["bundled"] }
+ 
+ [target.'cfg(target_os = "android")'.dependencies]
+ libc = { workspace = true }
++skyward-sys = { path = "../skyward-sys" }
+diff --git a/crates/skyward-crypto/src/data.rs b/crates/skyward-crypto/src/data.rs
+index 6bbdd1c..406b141 100644
+--- a/crates/skyward-crypto/src/data.rs
++++ b/crates/skyward-crypto/src/data.rs
+@@ -417,6 +417,45 @@ fn protector(user: u32) -> Result<crate::user::Protector> {
+ /// number itself.
+ const TYPED_SLOT: u32 = 100_000;
+ 
++/// Android's `gatekeeperd` (`kGsiUidOffset`) adds 1,000,000 to every slot
++/// when `ro.gsid.image_running=1` (DSU / GSI / ColorOS-on-ishtar compat).
++const GSI_UID_OFFSET: u32 = 1_000_000;
++
++/// Detect whether the installed system sets `ro.gsid.image_running=1` at boot
++/// so we try the matching Gatekeeper UID offset first without burning an extra
++/// attempt on the wrong slot.
++fn gsi_uid_offset() -> u32 {
++    if skyward_sys::prop("ro.gsid.image_running").as_deref() == Some("1") {
++        return GSI_UID_OFFSET;
++    }
++    for path in [
++        "/mnt/system/system/etc/ishtar-compat/ishtar-early.sh",
++        "/mnt/system/system/build.prop",
++    ] {
++        if let Ok(text) = std::fs::read_to_string(path) && crate::gsi::image_running(&text) {
++            return GSI_UID_OFFSET;
++        }
++    }
++    0
++}
++
++/// Verify a Gatekeeper slot with automatic fallback between standard UIDs and
++/// `kGsiUidOffset` (`+1_000_000`), preserving the primary error on failure and
++/// never retrying when the secure world is throttling attempts.
++fn verify_gatekeeper(gatekeeper: &Gatekeeper<'_>, base_slot: u32, enrolled: &[u8], password: &[u8]) -> Result<Token> {
++    let primary = gsi_uid_offset();
++    match gatekeeper.verify(primary + base_slot, enrolled, password) {
++        Ok(token) => Ok(token),
++        Err(first_err) => {
++            if first_err.to_string().contains("holding off") {
++                return Err(first_err);
++            }
++            let fallback = if primary == 0 { GSI_UID_OFFSET } else { 0 };
++            gatekeeper.verify(fallback + base_slot, enrolled, password).map_err(|_| first_err)
++        }
++    }
++}
++
+ /// What the phone calls the enrolment of a user's own secret, among the
+ /// blobs it keeps for that user.
+ const BLOBS: &str = "spblob";
+@@ -516,7 +555,9 @@ fn open_user_files(service: &KeyMint, user: u32, credential: Option<&[u8]>, owne
+         // it will use that key.
+         (Bound::Secdiscardable(secdiscardable), Some(lock)) => {
+             let (binder, hardware) = (Binder::open()?, Binder::hardware()?);
+-            let note = Gatekeeper::open(&binder, &hardware)?.verify(
++            let gatekeeper = Gatekeeper::open(&binder, &hardware)?;
++            let note = verify_gatekeeper(
++                &gatekeeper,
+                 TYPED_SLOT + user,
+                 &lock.enrolled,
+                 &crate::user::gatekeeper_password(&stretched),
+@@ -576,7 +617,7 @@ fn secret_note(user: u32, synthetic_password: &[u8]) -> Result<Note> {
+     let (binder, hardware) = (Binder::open()?, Binder::hardware()?);
+     let password = crate::user::secret_gatekeeper_password(synthetic_password);
+     let asked = Gatekeeper::open(&binder, &hardware)
+-        .and_then(|gatekeeper| gatekeeper.verify(user, &enrolled, &password))
++        .and_then(|gatekeeper| verify_gatekeeper(&gatekeeper, user, &enrolled, &password))
+         .with_context(|| format!("have the secure world check the secret behind user {user}'s credential"));
+     Ok(match asked {
+         Ok(token) => Note { token: Some(token), refused: None },
+diff --git a/crates/skyward-crypto/src/lib.rs b/crates/skyward-crypto/src/lib.rs
+index 9a6b46f..04305f1 100644
+--- a/crates/skyward-crypto/src/lib.rs
++++ b/crates/skyward-crypto/src/lib.rs
+@@ -1,6 +1,7 @@
+ pub mod encryption;
+ pub mod fscrypt;
+ pub mod gatekeeper;
++mod gsi;
+ pub mod keystore;
+ pub mod locksettings;
+ pub mod sharedsecret;
+diff --git a/crates/skyward-info/src/lib.rs b/crates/skyward-info/src/lib.rs
+index 59993e5..5ec11b5 100644
+--- a/crates/skyward-info/src/lib.rs
++++ b/crates/skyward-info/src/lib.rs
+@@ -299,6 +299,16 @@ pub fn installed_props(slot: Slot) -> Result<HashMap<String, String>> {
+                 .with_context(|| format!("read {}", path.display()))?;
+         }
+     }
++    // ColorOS / Oplus ROMs fold `my_manifest/build.prop` inside `system` and
++    // override `ro.vendor.build.security_patch` / `ro.build.version.release`
++    // after vendor & product are loaded.
++    if let Some(sys) = parts.iter().find(|m| base(m) == "system") {
++        let manifest = sys.mount_point.join("my_manifest/build.prop");
++        if manifest.is_file() {
++            rsproperties::load_properties_from_file(&manifest, None, "u:r:init:s0", &mut props)
++                .with_context(|| format!("read {}", manifest.display()))?;
++        }
++    }
+     Ok(props)
+ }
+ 
+diff --git a/crates/skyward-install/Cargo.toml b/crates/skyward-install/Cargo.toml
+index 276bb3e..0911eaf 100644
+--- a/crates/skyward-install/Cargo.toml
++++ b/crates/skyward-install/Cargo.toml
+@@ -22,6 +22,7 @@ rsa = "0.9.10"
+ sha1 = { version = "0.10.7", features = ["oid"] }
+ sha2 = { version = "0.10.9", features = ["oid"] }
+ skyward-block = { path = "../skyward-block" }
++skyward-bootimg = { path = "../skyward-bootimg" }
+ skyward-config = { path = "../skyward-config" }
+ skyward-info = { path = "../skyward-info" }
+ skyward-lp = { path = "../skyward-lp" }
+@@ -34,5 +35,4 @@ zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2
+ zstd = { version = "0.14.3", default-features = false }
+ 
+ [dev-dependencies]
+-skyward-bootimg = { path = "../skyward-bootimg" }
+ tempfile = "3.27.0"
+diff --git a/crates/skyward-install/src/image.rs b/crates/skyward-install/src/image.rs
+index a5a2a83..18e6945 100644
+--- a/crates/skyward-install/src/image.rs
++++ b/crates/skyward-install/src/image.rs
+@@ -3,12 +3,15 @@
+ //! which partitions it can go to, and writing it to them the way fastboot
+ //! does.
+ 
+-use abootimg_oxide::binrw::io::Cursor;
++use abootimg_oxide::VendorHeader;
+ use abootimg_oxide::binrw::BinRead;
+-use abootimg_oxide::{Header, VendorHeader};
+-use android_sparse_image::{ChunkHeader, ChunkType, FileHeader, CHUNK_HEADER_BYTES_LEN, FILE_HEADER_BYTES_LEN, HEADER_MAGIC};
+-use anyhow::{bail, ensure, Context, Result};
++use abootimg_oxide::binrw::io::Cursor;
++use android_sparse_image::{
++    CHUNK_HEADER_BYTES_LEN, ChunkHeader, ChunkType, FILE_HEADER_BYTES_LEN, FileHeader, HEADER_MAGIC,
++};
++use anyhow::{Context, Result, bail, ensure};
+ use sha2::{Digest, Sha256};
++use skyward_bootimg::LegacyLz4Decoder;
+ use skyward_vab::Slot;
+ use std::fs::OpenOptions;
+ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
+@@ -45,7 +48,6 @@ const LZ4_LEGACY: &[u8] = &[0x02, 0x21, 0x4c, 0x18];
+ const LZ4_FRAME: &[u8] = &[0x04, 0x22, 0x4d, 0x18];
+ const GZIP: &[u8] = &[0x1f, 0x8b];
+ const NEWC: &[u8] = b"070701";
+-
+ /// Where a recovery's ramdisk keeps its program, now and in older layouts.
+ const RECOVERY_PROGRAMS: [&str; 2] = ["system/bin/recovery", "sbin/recovery"];
+ 
+@@ -59,7 +61,10 @@ const CHUNK: usize = 1 << 20;
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum ImageKind {
+     /// A boot image; what it carries decides where it can go.
+-    Boot { kernel: bool, ramdisk: Ramdisk },
++    Boot {
++        kernel: bool,
++        ramdisk: Ramdisk,
++    },
+     VendorBoot,
+     Dtbo,
+     Vbmeta,
+@@ -108,8 +113,14 @@ impl ImageKind {
+     /// without one it needs boot's.
+     fn partitions(self) -> &'static [&'static str] {
+         match self {
+-            ImageKind::Boot { kernel: true, ramdisk: Ramdisk::Recovery } => &["recovery", "boot"],
+-            ImageKind::Boot { kernel: false, ramdisk: Ramdisk::Recovery } => &["recovery"],
++            ImageKind::Boot {
++                kernel: true,
++                ramdisk: Ramdisk::Recovery,
++            } => &["recovery", "boot"],
++            ImageKind::Boot {
++                kernel: false,
++                ramdisk: Ramdisk::Recovery,
++            } => &["recovery"],
+             ImageKind::Boot { kernel: true, .. } => &["boot"],
+             ImageKind::Boot { kernel: false, .. } => &["init_boot"],
+             ImageKind::VendorBoot => &["vendor_boot"],
+@@ -153,8 +164,20 @@ pub struct Layout {
+ impl Layout {
+     /// A file of `len` bytes that goes in as it is.
+     pub fn whole(len: u64) -> Layout {
+-        let runs = if len == 0 { Vec::new() } else { vec![Run { at: 0, len, source: Source::File(0) }] };
+-        Layout { size: len, sparse: false, runs }
++        let runs = if len == 0 {
++            Vec::new()
++        } else {
++            vec![Run {
++                at: 0,
++                len,
++                source: Source::File(0),
++            }]
++        };
++        Layout {
++            size: len,
++            sparse: false,
++            runs,
++        }
+     }
+ 
+     /// How `file`, of `len` bytes, lays its image out: by its chunks where
+@@ -166,7 +189,8 @@ impl Layout {
+             return Ok(Layout::whole(len));
+         }
+         file.seek(SeekFrom::Start(0)).context("rewind the image")?;
+-        file.read_exact(&mut start).context("read the image's first bytes")?;
++        file.read_exact(&mut start)
++            .context("read the image's first bytes")?;
+         if start[..4] != HEADER_MAGIC.to_le_bytes() {
+             return Ok(Layout::whole(len));
+         }
+@@ -176,45 +200,82 @@ impl Layout {
+         let mut runs = Vec::new();
+         for k in 0..header.chunks {
+             let mut raw = [0u8; CHUNK_HEADER_BYTES_LEN];
+-            file.read_exact(&mut raw).with_context(|| format!("read the header of chunk {k} at {from}"))?;
+-            let chunk = ChunkHeader::from_bytes(&raw).with_context(|| format!("read the header of chunk {k} at {from}"))?;
++            file.read_exact(&mut raw)
++                .with_context(|| format!("read the header of chunk {k} at {from}"))?;
++            let chunk = ChunkHeader::from_bytes(&raw)
++                .with_context(|| format!("read the header of chunk {k} at {from}"))?;
+             let data = u64::from(chunk.total_size)
+                 .checked_sub(raw.len() as u64)
+                 .with_context(|| format!("chunk {k} says it is shorter than its header"))?;
+             from += raw.len() as u64;
+-            ensure!(from + data <= len, "chunk {k} runs to byte {}, past the {len} the file holds", from + data);
++            ensure!(
++                from + data <= len,
++                "chunk {k} runs to byte {}, past the {len} the file holds",
++                from + data
++            );
+             let out = match chunk.chunk_type {
+                 ChunkType::Raw => {
+                     let out = chunk.out_size(&header);
+-                    ensure!(data == out, "chunk {k} brings {data} bytes for {out} of the image");
+-                    runs.push(Run { at, len: out, source: Source::File(from) });
++                    ensure!(
++                        data == out,
++                        "chunk {k} brings {data} bytes for {out} of the image"
++                    );
++                    runs.push(Run {
++                        at,
++                        len: out,
++                        source: Source::File(from),
++                    });
+                     out
+                 }
+                 ChunkType::Fill => {
+-                    ensure!(data == 4, "chunk {k} fills with {data} bytes, and a fill takes 4");
++                    ensure!(
++                        data == 4,
++                        "chunk {k} fills with {data} bytes, and a fill takes 4"
++                    );
+                     let mut pattern = [0u8; 4];
+-                    file.read_exact(&mut pattern).with_context(|| format!("read what chunk {k} fills with"))?;
+-                    runs.push(Run { at, len: chunk.out_size(&header), source: Source::Fill(pattern) });
++                    file.read_exact(&mut pattern)
++                        .with_context(|| format!("read what chunk {k} fills with"))?;
++                    runs.push(Run {
++                        at,
++                        len: chunk.out_size(&header),
++                        source: Source::Fill(pattern),
++                    });
+                     chunk.out_size(&header)
+                 }
+                 ChunkType::DontCare => {
+-                    ensure!(data == 0, "chunk {k} brings {data} bytes for what it leaves as it is");
++                    ensure!(
++                        data == 0,
++                        "chunk {k} brings {data} bytes for what it leaves as it is"
++                    );
+                     chunk.out_size(&header)
+                 }
+                 // A checksum of what came before it, which takes no room in
+                 // the image.
+                 ChunkType::Crc32 => {
+-                    ensure!(data == 4, "chunk {k} is a checksum of {data} bytes, and one takes 4");
++                    ensure!(
++                        data == 4,
++                        "chunk {k} is a checksum of {data} bytes, and one takes 4"
++                    );
+                     0
+                 }
+             };
+-            at = at.checked_add(out).with_context(|| format!("chunk {k} takes the image past what a partition holds"))?;
++            at = at.checked_add(out).with_context(|| {
++                format!("chunk {k} takes the image past what a partition holds")
++            })?;
+             from += data;
+-            file.seek(SeekFrom::Start(from)).with_context(|| format!("seek past chunk {k}"))?;
++            file.seek(SeekFrom::Start(from))
++                .with_context(|| format!("seek past chunk {k}"))?;
+         }
+-        ensure!(at == size, "the chunks make up {at} bytes of an image of {size}");
++        ensure!(
++            at == size,
++            "the chunks make up {at} bytes of an image of {size}"
++        );
+         runs.retain(|run| run.len != 0);
+-        Ok(Layout { size, sparse: true, runs })
++        Ok(Layout {
++            size,
++            sparse: true,
++            runs,
++        })
+     }
+ }
+ 
+@@ -228,7 +289,11 @@ pub struct Expanded<'a, R> {
+ 
+ impl<'a, R: Read + Seek> Expanded<'a, R> {
+     pub fn new(file: &'a mut R, layout: &'a Layout) -> Self {
+-        Expanded { file, layout, at: 0 }
++        Expanded {
++            file,
++            layout,
++            at: 0,
++        }
+     }
+ }
+ 
+@@ -275,7 +340,12 @@ impl<R: Read + Seek> Seek for Expanded<'_, R> {
+             SeekFrom::End(by) => self.layout.size.checked_add_signed(by),
+             SeekFrom::Current(by) => self.at.checked_add_signed(by),
+         };
+-        self.at = at.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "a place before the image's start"))?;
++        self.at = at.ok_or_else(|| {
++            io::Error::new(
++                io::ErrorKind::InvalidInput,
++                "a place before the image's start",
++            )
++        })?;
+         Ok(self.at)
+     }
+ }
+@@ -292,7 +362,10 @@ pub fn open<R: Read + Seek>(file: &mut R, len: u64) -> Result<Image> {
+     let layout = Layout::read(file, len)?;
+     let mut image = Expanded::new(file, &layout);
+     let mut head = Vec::with_capacity(HEAD);
+-    (&mut image).take(HEAD as u64).read_to_end(&mut head).context("read the image's first bytes")?;
++    (&mut image)
++        .take(HEAD as u64)
++        .read_to_end(&mut head)
++        .context("read the image's first bytes")?;
+     let kind = detect(&mut image, &head)?;
+     Ok(Image { kind, layout })
+ }
+@@ -301,16 +374,20 @@ pub fn open<R: Read + Seek>(file: &mut R, len: u64) -> Result<Image> {
+ /// and for a boot image its ramdisk.
+ pub fn detect<R: Read + Seek>(file: &mut R, head: &[u8]) -> Result<ImageKind> {
+     if head.starts_with(BOOT_MAGIC) {
+-        let header = Header::parse(&mut Cursor::new(head)).context("read the boot image header")?;
++        let header = skyward_bootimg::parse_header(head).context("read the boot image header")?;
+         let kernel = header.kernel_size() > 0;
+         let ramdisk = match header.ramdisk_size() {
+             0 => Ramdisk::None,
+             size => {
+-                file.seek(SeekFrom::Start(header.ramdisk_position() as u64)).context("seek to the ramdisk")?;
++                file.seek(SeekFrom::Start(header.ramdisk_position() as u64))
++                    .context("seek to the ramdisk")?;
+                 ramdisk(file.take(u64::from(size))).context("read the ramdisk")?
+             }
+         };
+-        ensure!(kernel || ramdisk != Ramdisk::None, "the boot image holds neither a kernel nor a ramdisk");
++        ensure!(
++            kernel || ramdisk != Ramdisk::None,
++            "the boot image holds neither a kernel nor a ramdisk"
++        );
+         return Ok(ImageKind::Boot { kernel, ramdisk });
+     }
+     if head.starts_with(VENDOR_BOOT_MAGIC) {
+@@ -327,7 +404,11 @@ pub fn detect<R: Read + Seek>(file: &mut R, head: &[u8]) -> Result<ImageKind> {
+         return Ok(ImageKind::Super);
+     }
+     let holds = |(at, magic): (usize, &[u8])| head.get(at..at + magic.len()) == Some(magic);
+-    for (magic, filesystem) in [(EROFS_MAGIC, Filesystem::Erofs), (F2FS_MAGIC, Filesystem::F2fs), (EXT4_MAGIC, Filesystem::Ext4)] {
++    for (magic, filesystem) in [
++        (EROFS_MAGIC, Filesystem::Erofs),
++        (F2FS_MAGIC, Filesystem::F2fs),
++        (EXT4_MAGIC, Filesystem::Ext4),
++    ] {
+         if holds(magic) {
+             return Ok(ImageKind::Filesystem(filesystem));
+         }
+@@ -337,10 +418,12 @@ pub fn detect<R: Read + Seek>(file: &mut R, head: &[u8]) -> Result<ImageKind> {
+ 
+ /// Whether a packed ramdisk is a recovery's, by the names in its archive.
+ fn ramdisk(packed: impl Read) -> Result<Ramdisk> {
+-    Ok(match holds(packed, |name| RECOVERY_PROGRAMS.contains(&name))? {
+-        true => Ramdisk::Recovery,
+-        false => Ramdisk::Generic,
+-    })
++    Ok(
++        match holds(packed, |name| RECOVERY_PROGRAMS.contains(&name))? {
++            true => Ramdisk::Recovery,
++            false => Ramdisk::Generic,
++        },
++    )
+ }
+ 
+ /// Whether a packed ramdisk has an entry whose name `wanted` picks.
+@@ -351,17 +434,28 @@ fn holds(packed: impl Read, wanted: impl Fn(&str) -> bool) -> Result<bool> {
+ /// What `take` makes of the first entry of a packed ramdisk whose name
+ /// `wanted` picks, read from its start; none when no entry's name is
+ /// picked.
+-fn find<T>(packed: impl Read, wanted: impl Fn(&str) -> bool, take: impl FnOnce(&mut dyn Read) -> Result<T>) -> Result<Option<T>> {
++fn find<T>(
++    packed: impl Read,
++    wanted: impl Fn(&str) -> bool,
++    take: impl FnOnce(&mut dyn Read) -> Result<T>,
++) -> Result<Option<T>> {
+     let mut packed = BufReader::new(packed);
+-    let start = packed.fill_buf().context("read the ramdisk's first bytes")?;
+-    let mut rest: Box<dyn Read + '_> = if start.starts_with(LZ4_LEGACY) || start.starts_with(LZ4_FRAME) {
++    let start = packed
++        .fill_buf()
++        .context("read the ramdisk's first bytes")?;
++    let mut rest: Box<dyn Read + '_> = if start.starts_with(LZ4_LEGACY) {
++        Box::new(LegacyLz4Decoder::new(packed)?)
++    } else if start.starts_with(LZ4_FRAME) {
+         Box::new(lz4_flex::frame::FrameDecoder::new(packed))
+     } else if start.starts_with(GZIP) {
+         Box::new(flate2::bufread::MultiGzDecoder::new(packed))
+     } else if start.starts_with(NEWC) {
+         Box::new(packed)
+     } else {
+-        bail!("a ramdisk packed in an unknown way, starting {:02x?}", &start[..start.len().min(4)]);
++        bail!(
++            "a ramdisk packed in an unknown way, starting {:02x?}",
++            &start[..start.len().min(4)]
++        );
+     };
+     loop {
+         let mut entry = cpio::NewcReader::new(rest).context("read a ramdisk entry")?;
+@@ -386,26 +480,41 @@ pub fn is_skyward<R: Read + Seek>(file: &mut R) -> Result<bool> {
+ /// none when `file` is no Skyward recovery.
+ pub fn device_config<R: Read + Seek>(file: &mut R) -> Result<Option<Vec<u8>>> {
+     let mut head = Vec::with_capacity(4096);
+-    file.take(4096).read_to_end(&mut head).context("read the image's first bytes")?;
++    file.take(4096)
++        .read_to_end(&mut head)
++        .context("read the image's first bytes")?;
+     if !head.starts_with(BOOT_MAGIC) {
+         return Ok(None);
+     }
+-    let header = Header::parse(&mut Cursor::new(&head)).context("read the boot image header")?;
++    let header = skyward_bootimg::parse_header(&head).context("read the boot image header")?;
+     if header.ramdisk_size() == 0 {
+         return Ok(None);
+     }
+-    file.seek(SeekFrom::Start(header.ramdisk_position() as u64)).context("seek to the ramdisk")?;
++    file.seek(SeekFrom::Start(header.ramdisk_position() as u64))
++        .context("seek to the ramdisk")?;
+     let mut ramdisk = BufReader::new(file.take(u64::from(header.ramdisk_size())));
+-    let start = ramdisk.fill_buf().context("read the ramdisk's first bytes")?;
+-    if ![LZ4_LEGACY, LZ4_FRAME, GZIP, NEWC].iter().any(|magic| start.starts_with(magic)) {
++    let start = ramdisk
++        .fill_buf()
++        .context("read the ramdisk's first bytes")?;
++    if ![LZ4_LEGACY, LZ4_FRAME, GZIP, NEWC]
++        .iter()
++        .any(|magic| start.starts_with(magic))
++    {
+         return Ok(None);
+     }
+     let read = |entry: &mut dyn Read| {
+         let mut config = Vec::new();
+-        entry.read_to_end(&mut config).context("read the device configuration")?;
++        entry
++            .read_to_end(&mut config)
++            .context("read the device configuration")?;
+         Ok(config)
+     };
+-    find(ramdisk, |name| name == skyward_config::ramdisk::CONFIG, read).context("read the ramdisk")
++    find(
++        ramdisk,
++        |name| name == skyward_config::ramdisk::CONFIG,
++        read,
++    )
++    .context("read the ramdisk")
+ }
+ 
+ /// The partition `name` of `slot` among the links in `dir`.
+@@ -435,8 +544,13 @@ pub struct Target {
+ /// what follows its last dot and without a slot's suffix, so that both
+ /// `vendor_dlkm.img` and `vendor_dlkm_b.img` name vendor_dlkm.
+ pub fn named(file_name: &str) -> &str {
+-    let stem = file_name.rsplit_once('.').map_or(file_name, |(stem, _)| stem);
+-    [Slot::A, Slot::B].iter().find_map(|slot| stem.strip_suffix(slot.suffix())).unwrap_or(stem)
++    let stem = file_name
++        .rsplit_once('.')
++        .map_or(file_name, |(stem, _)| stem);
++    [Slot::A, Slot::B]
++        .iter()
++        .find_map(|slot| stem.strip_suffix(slot.suffix()))
++        .unwrap_or(stem)
+ }
+ 
+ /// The partitions of this phone an image of `kind` can go to, the
+@@ -448,11 +562,19 @@ pub fn named(file_name: &str) -> &str {
+ /// partition. Beyond that the name alone decides, and names only what the
+ /// phone has in both slots or in super: those are the partitions an update
+ /// writes, where one it has once is its own to keep.
+-pub fn targets(kind: ImageKind, named: Option<&str>, dir: &Path, logical: &[String]) -> Result<Vec<Target>> {
++pub fn targets(
++    kind: ImageKind,
++    named: Option<&str>,
++    dir: &Path,
++    logical: &[String],
++) -> Result<Vec<Target>> {
+     let slotted = |name: &str| -> Result<bool> {
+         for slot in [Slot::A, Slot::B] {
+             let path = device(dir, name, slot);
+-            if !path.try_exists().with_context(|| format!("look for {}", path.display()))? {
++            if !path
++                .try_exists()
++                .with_context(|| format!("look for {}", path.display()))?
++            {
+                 return Ok(false);
+             }
+         }
+@@ -463,30 +585,49 @@ pub fn targets(kind: ImageKind, named: Option<&str>, dir: &Path, logical: &[Stri
+         ImageKind::Boot { .. } | ImageKind::VendorBoot | ImageKind::Dtbo | ImageKind::Vbmeta => {
+             for name in kind.partitions() {
+                 if slotted(name)? {
+-                    found.push(Target { name: name.to_string(), place: Place::Slotted });
++                    found.push(Target {
++                        name: name.to_string(),
++                        place: Place::Slotted,
++                    });
+                 }
+             }
+-            if let Some(first) = named.and_then(|named| found.iter().position(|t| t.name == named)) {
++            if let Some(first) = named.and_then(|named| found.iter().position(|t| t.name == named))
++            {
+                 found[..=first].rotate_right(1);
+             }
+         }
+         ImageKind::Super => {
+             let path = dir.join(SUPER);
+-            if path.try_exists().with_context(|| format!("look for {}", path.display()))? {
+-                found.push(Target { name: SUPER.to_string(), place: Place::Single });
++            if path
++                .try_exists()
++                .with_context(|| format!("look for {}", path.display()))?
++            {
++                found.push(Target {
++                    name: SUPER.to_string(),
++                    place: Place::Single,
++                });
+             }
+         }
+         ImageKind::Filesystem(_) | ImageKind::Other => {
+             if let Some(named) = named {
+                 if slotted(named)? {
+-                    found.push(Target { name: named.to_string(), place: Place::Slotted });
++                    found.push(Target {
++                        name: named.to_string(),
++                        place: Place::Slotted,
++                    });
+                 } else if logical.iter().any(|name| name == named) {
+-                    found.push(Target { name: named.to_string(), place: Place::Logical });
++                    found.push(Target {
++                        name: named.to_string(),
++                        place: Place::Logical,
++                    });
+                 }
+             }
+             if matches!(kind, ImageKind::Filesystem(_)) {
+                 let rest = logical.iter().filter(|name| Some(name.as_str()) != named);
+-                found.extend(rest.map(|name| Target { name: name.clone(), place: Place::Logical }));
++                found.extend(rest.map(|name| Target {
++                    name: name.clone(),
++                    place: Place::Logical,
++                }));
+             }
+         }
+     }
+@@ -499,13 +640,24 @@ pub fn targets(kind: ImageKind, named: Option<&str>, dir: &Path, logical: &[Stri
+ pub fn check_super<R: Read + Seek>(image: &mut R, size: u64) -> Result<()> {
+     let at = |offset: u64, len: usize| -> Result<Vec<u8>> {
+         let mut buf = vec![0u8; len];
+-        image.seek(SeekFrom::Start(offset)).with_context(|| format!("seek to {offset} in the image"))?;
+-        image.read_exact(&mut buf).with_context(|| format!("read {len} bytes at {offset} in the image"))?;
++        image
++            .seek(SeekFrom::Start(offset))
++            .with_context(|| format!("seek to {offset} in the image"))?;
++        image
++            .read_exact(&mut buf)
++            .with_context(|| format!("read {len} bytes at {offset} in the image"))?;
+         Ok(buf)
+     };
+     let md = skyward_lp::read_with(at, 0).context("read the image's metadata")?;
+-    let made_for = md.block_devices.first().context("the image's metadata names no super")?.size;
+-    ensure!(made_for <= size, "the image is of a super of {made_for} bytes, and this phone's holds {size}");
++    let made_for = md
++        .block_devices
++        .first()
++        .context("the image's metadata names no super")?
++        .size;
++    ensure!(
++        made_for <= size,
++        "the image is of a super of {made_for} bytes, and this phone's holds {size}"
++    );
+     Ok(())
+ }
+ 
+@@ -514,7 +666,12 @@ pub fn check_super<R: Read + Seek>(image: &mut R, size: u64) -> Result<()> {
+ /// its footer moved to the partition's end, with zeros between, as
+ /// fastboot does. `progress` hears the bytes written and read back so far,
+ /// of all.
+-pub fn flash<R: Read + Seek>(image: &mut R, len: u64, devices: &[PathBuf], progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
++pub fn flash<R: Read + Seek>(
++    image: &mut R,
++    len: u64,
++    devices: &[PathBuf],
++    progress: &mut dyn FnMut(u64, u64),
++) -> Result<()> {
+     write(image, &Layout::whole(len), devices, true, progress)
+ }
+ 
+@@ -525,27 +682,55 @@ pub fn flash<R: Read + Seek>(image: &mut R, len: u64, devices: &[PathBuf], progr
+ /// moved to the partition's end, with zeros between, as fastboot moves it
+ /// in every partition but a logical one, which is as large as its image.
+ /// `progress` hears the bytes written and read back so far, of all.
+-pub fn write<R: Read + Seek>(image: &mut R, layout: &Layout, devices: &[PathBuf], footer: bool, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
++pub fn write<R: Read + Seek>(
++    image: &mut R,
++    layout: &Layout,
++    devices: &[PathBuf],
++    footer: bool,
++    progress: &mut dyn FnMut(u64, u64),
++) -> Result<()> {
+     ensure!(!devices.is_empty(), "no partition to write");
+     let mut outs = Vec::with_capacity(devices.len());
+     for path in devices {
+-        let mut f = OpenOptions::new().read(true).write(true).open(path).with_context(|| format!("open {}", path.display()))?;
+-        let size = f.seek(SeekFrom::End(0)).with_context(|| format!("find the size of {}", path.display()))?;
++        let mut f = OpenOptions::new()
++            .read(true)
++            .write(true)
++            .open(path)
++            .with_context(|| format!("open {}", path.display()))?;
++        let size = f
++            .seek(SeekFrom::End(0))
++            .with_context(|| format!("find the size of {}", path.display()))?;
+         outs.push((path, f, size));
+     }
+     let size = outs[0].2;
+-    ensure!(outs.iter().all(|(_, _, s)| *s == size), "the partition differs in size between slots");
++    ensure!(
++        outs.iter().all(|(_, _, s)| *s == size),
++        "the partition differs in size between slots"
++    );
+     let len = layout.size;
+-    ensure!(len <= size, "the image is {len} bytes, more than the {size} its partition holds");
++    ensure!(
++        len <= size,
++        "the image is {len} bytes, more than the {size} its partition holds"
++    );
+ 
+     let mut runs = layout.runs.clone();
+     if footer && !layout.sparse && len >= FOOTER_LEN && len < size {
+         let mut end = [0u8; FOOTER_LEN as usize];
+-        image.seek(SeekFrom::Start(len - FOOTER_LEN)).context("seek to the image's end")?;
++        image
++            .seek(SeekFrom::Start(len - FOOTER_LEN))
++            .context("seek to the image's end")?;
+         image.read_exact(&mut end).context("read the image's end")?;
+         if end.starts_with(FOOTER_MAGIC) {
+-            runs.push(Run { at: len, len: size - len - FOOTER_LEN, source: Source::Fill([0; 4]) });
+-            runs.push(Run { at: size - FOOTER_LEN, len: FOOTER_LEN, source: Source::File(len - FOOTER_LEN) });
++            runs.push(Run {
++                at: len,
++                len: size - len - FOOTER_LEN,
++                source: Source::Fill([0; 4]),
++            });
++            runs.push(Run {
++                at: size - FOOTER_LEN,
++                len: FOOTER_LEN,
++                source: Source::File(len - FOOTER_LEN),
++            });
+             runs.retain(|run| run.len != 0);
+         }
+     }
+@@ -557,14 +742,19 @@ pub fn write<R: Read + Seek>(image: &mut R, layout: &Layout, devices: &[PathBuf]
+     for run in &runs {
+         match run.source {
+             Source::File(from) => {
+-                image.seek(SeekFrom::Start(from)).with_context(|| format!("seek to {from} in the image"))?;
++                image
++                    .seek(SeekFrom::Start(from))
++                    .with_context(|| format!("seek to {from} in the image"))?;
+             }
+             // A run starts on a block and a chunk is whole patterns long,
+             // so every chunk of it starts the pattern anew.
+-            Source::Fill(pattern) => buf.chunks_exact_mut(pattern.len()).for_each(|four| four.copy_from_slice(&pattern)),
++            Source::Fill(pattern) => buf
++                .chunks_exact_mut(pattern.len())
++                .for_each(|four| four.copy_from_slice(&pattern)),
+         }
+         for (path, f, _) in &mut outs {
+-            f.seek(SeekFrom::Start(run.at)).with_context(|| format!("seek to {} in {}", run.at, path.display()))?;
++            f.seek(SeekFrom::Start(run.at))
++                .with_context(|| format!("seek to {} in {}", run.at, path.display()))?;
+         }
+         let mut left = run.len;
+         while left > 0 {
+@@ -574,7 +764,8 @@ pub fn write<R: Read + Seek>(image: &mut R, layout: &Layout, devices: &[PathBuf]
+             }
+             written.update(&buf[..n]);
+             for (path, f, _) in &mut outs {
+-                f.write_all(&buf[..n]).with_context(|| format!("write {}", path.display()))?;
++                f.write_all(&buf[..n])
++                    .with_context(|| format!("write {}", path.display()))?;
+                 done += n as u64;
+                 progress(done, total);
+             }
+@@ -583,24 +774,31 @@ pub fn write<R: Read + Seek>(image: &mut R, layout: &Layout, devices: &[PathBuf]
+     }
+     let written = written.finalize();
+     for (path, f, _) in &mut outs {
+-        f.sync_all().with_context(|| format!("flush {}", path.display()))?;
++        f.sync_all()
++            .with_context(|| format!("flush {}", path.display()))?;
+         drop_cache(f).with_context(|| format!("drop the cached pages of {}", path.display()))?;
+     }
+     for (path, f, _) in &mut outs {
+         let mut back = Sha256::new();
+         for run in &runs {
+-            f.seek(SeekFrom::Start(run.at)).with_context(|| format!("seek to {} in {}", run.at, path.display()))?;
++            f.seek(SeekFrom::Start(run.at))
++                .with_context(|| format!("seek to {} in {}", run.at, path.display()))?;
+             let mut left = run.len;
+             while left > 0 {
+                 let n = left.min(CHUNK as u64) as usize;
+-                f.read_exact(&mut buf[..n]).with_context(|| format!("read back {}", path.display()))?;
++                f.read_exact(&mut buf[..n])
++                    .with_context(|| format!("read back {}", path.display()))?;
+                 back.update(&buf[..n]);
+                 left -= n as u64;
+                 done += n as u64;
+                 progress(done, total);
+             }
+         }
+-        ensure!(back.finalize() == written, "{} reads back different from what was written", path.display());
++        ensure!(
++            back.finalize() == written,
++            "{} reads back different from what was written",
++            path.display()
++        );
+     }
+     Ok(())
+ }
+@@ -612,7 +810,7 @@ pub(crate) use skyward_block::drop_cache;
+ #[cfg(test)]
+ pub(crate) mod samples {
+     use super::*;
+-    use abootimg_oxide::{HeaderV3, OsVersionPatch};
++    use abootimg_oxide::{Header, HeaderV3, OsVersionPatch};
+ 
+     /// A version 4 boot image with a kernel of `kernel` bytes and `ramdisk`
+     /// as its ramdisk, each padded to the page.
+@@ -637,7 +835,11 @@ pub(crate) mod samples {
+     pub fn archive(names: &[&str]) -> Vec<u8> {
+         let mut out = Vec::new();
+         for name in names {
+-            out = cpio::NewcBuilder::new(name).mode(0o100644).write(out, 0).finish().unwrap();
++            out = cpio::NewcBuilder::new(name)
++                .mode(0o100644)
++                .write(out, 0)
++                .finish()
++                .unwrap();
+         }
+         cpio::newc::trailer(out).unwrap()
+     }
+@@ -658,8 +860,14 @@ pub(crate) mod samples {
+     pub fn skyward_for(codename: &str) -> Vec<u8> {
+         let config = format!("[device]\ncodename = \"{codename}\"\n");
+         let mut out = Vec::new();
+-        for (name, data) in [("init", &b""[..]), ("system/bin/recovery", b""), ("skyward/device.toml", config.as_bytes())] {
+-            let mut entry = cpio::NewcBuilder::new(name).mode(0o100644).write(out, data.len() as u32);
++        for (name, data) in [
++            ("init", &b""[..]),
++            ("system/bin/recovery", b""),
++            ("skyward/device.toml", config.as_bytes()),
++        ] {
++            let mut entry = cpio::NewcBuilder::new(name)
++                .mode(0o100644)
++                .write(out, data.len() as u32);
+             entry.write_all(data).unwrap();
+             out = entry.finish().unwrap();
+         }
+@@ -671,8 +879,8 @@ pub(crate) mod samples {
+ mod tests {
+     use super::samples::{archive, boot_image, lz4_legacy, recovery, skyward_for};
+     use super::*;
+-    use abootimg_oxide::binrw::BinWrite;
+     use abootimg_oxide::VendorHeaderV4;
++    use abootimg_oxide::binrw::BinWrite;
+ 
+     fn gzip(data: &[u8]) -> Vec<u8> {
+         let mut w = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+@@ -686,42 +894,122 @@ mod tests {
+ 
+     #[test]
+     fn boot_images_go_where_what_they_carry_fits() {
+-        let recovery = archive(&["init", "system", "system/bin", "system/bin/recovery", "sbin"]);
++        let recovery = archive(&[
++            "init",
++            "system",
++            "system/bin",
++            "system/bin/recovery",
++            "sbin",
++        ]);
+         let generic = archive(&["init", "first_stage_ramdisk", "system/bin/snapuserd"]);
+ 
+         let kind = kind_of(&boot_image(0, &lz4_legacy(&recovery))).unwrap();
+-        assert_eq!(kind, ImageKind::Boot { kernel: false, ramdisk: Ramdisk::Recovery });
++        assert_eq!(
++            kind,
++            ImageKind::Boot {
++                kernel: false,
++                ramdisk: Ramdisk::Recovery
++            }
++        );
+         assert_eq!(kind.partitions(), ["recovery"]);
+         let kind = kind_of(&boot_image(0, &gzip(&generic))).unwrap();
+-        assert_eq!(kind, ImageKind::Boot { kernel: false, ramdisk: Ramdisk::Generic });
++        assert_eq!(
++            kind,
++            ImageKind::Boot {
++                kernel: false,
++                ramdisk: Ramdisk::Generic
++            }
++        );
+         assert_eq!(kind.partitions(), ["init_boot"]);
+         let kind = kind_of(&boot_image(5000, &recovery)).unwrap();
+         assert_eq!(kind.partitions(), ["recovery", "boot"]);
+         let kind = kind_of(&boot_image(5000, &lz4_legacy(&generic))).unwrap();
+-        assert_eq!(kind, ImageKind::Boot { kernel: true, ramdisk: Ramdisk::Generic });
++        assert_eq!(
++            kind,
++            ImageKind::Boot {
++                kernel: true,
++                ramdisk: Ramdisk::Generic
++            }
++        );
+         assert_eq!(kind.partitions(), ["boot"]);
+-        assert_eq!(kind_of(&boot_image(5000, &[])).unwrap(), ImageKind::Boot { kernel: true, ramdisk: Ramdisk::None });
++        assert_eq!(
++            kind_of(&boot_image(5000, &[])).unwrap(),
++            ImageKind::Boot {
++                kernel: true,
++                ramdisk: Ramdisk::None
++            }
++        );
+ 
+         assert!(kind_of(&boot_image(0, &[])).is_err());
+-        assert!(kind_of(&boot_image(0, b"BZh91AY&SY")).is_err(), "a ramdisk packed some other way");
++        assert!(
++            kind_of(&boot_image(0, b"BZh91AY&SY")).is_err(),
++            "a ramdisk packed some other way"
++        );
+         assert!(kind_of(b"ANDROID!").is_err());
+     }
+ 
++    #[test]
++    fn ishtar_v4_recovery_with_1580_byte_declared_header_is_recognized() {
++        let mut image = boot_image(0, &lz4_legacy(&archive(&["init", "system/bin/recovery"])));
++        assert_eq!(u32::from_le_bytes(image[40..44].try_into().unwrap()), 4);
++        image[20..24].copy_from_slice(&1580u32.to_le_bytes());
++        assert_eq!(
++            kind_of(&image).unwrap(),
++            ImageKind::Boot {
++                kernel: false,
++                ramdisk: Ramdisk::Recovery
++            }
++        );
++    }
++
+     #[test]
+     fn skyward_is_told_from_the_stock_recovery_it_is_packed_on() {
+         assert!(is_skyward(&mut Cursor::new(recovery(true))).unwrap());
+         assert!(!is_skyward(&mut Cursor::new(recovery(false))).unwrap());
+-        assert!(!is_skyward(&mut Cursor::new(boot_image(5000, &[]))).unwrap(), "a boot image with no ramdisk");
+-        assert!(!is_skyward(&mut Cursor::new(boot_image(0, b"\xfd7zXZ\0"))).unwrap(), "a ramdisk packed as Skyward never packs it");
+-        assert!(!is_skyward(&mut Cursor::new(vec![0u8; 8192])).unwrap(), "an erased partition");
++        assert!(
++            !is_skyward(&mut Cursor::new(boot_image(5000, &[]))).unwrap(),
++            "a boot image with no ramdisk"
++        );
++        assert!(
++            !is_skyward(&mut Cursor::new(boot_image(0, b"\xfd7zXZ\0"))).unwrap(),
++            "a ramdisk packed as Skyward never packs it"
++        );
++        assert!(
++            !is_skyward(&mut Cursor::new(vec![0u8; 8192])).unwrap(),
++            "an erased partition"
++        );
++    }
++
++    #[test]
++    fn android_legacy_lz4_reads_a_block_larger_than_a_standard_frame_block() {
++        let mut state = 0x1234_5678u32;
++        let plain: Vec<u8> = (0..6 << 20)
++            .map(|_| {
++                state ^= state << 13;
++                state ^= state >> 17;
++                state ^= state << 5;
++                state as u8
++            })
++            .collect();
++        let packed = lz4_legacy(&plain);
++        assert!(u32::from_le_bytes(packed[4..8].try_into().unwrap()) > 4 << 20);
++        let mut decoder = LegacyLz4Decoder::new(packed.as_slice()).unwrap();
++        let mut decoded = Vec::new();
++        decoder.read_to_end(&mut decoded).unwrap();
++        assert_eq!(decoded, plain);
+     }
+ 
+     #[test]
+     fn skyward_carries_its_device_configuration() {
+-        let config = device_config(&mut Cursor::new(skyward_for("ishtar"))).unwrap().expect("Skyward carries one");
++        let config = device_config(&mut Cursor::new(skyward_for("ishtar")))
++            .unwrap()
++            .expect("Skyward carries one");
+         assert_eq!(config, b"[device]\ncodename = \"ishtar\"\n");
+         assert!(is_skyward(&mut Cursor::new(skyward_for("ishtar"))).unwrap());
+-        assert_eq!(device_config(&mut Cursor::new(recovery(false))).unwrap(), None);
++        assert_eq!(
++            device_config(&mut Cursor::new(recovery(false))).unwrap(),
++            None
++        );
+     }
+ 
+     #[test]
+@@ -746,9 +1034,16 @@ mod tests {
+         let mut bytes = Cursor::new(Vec::new());
+         vendor.write(&mut bytes).unwrap();
+         assert_eq!(kind_of(bytes.get_ref()).unwrap(), ImageKind::VendorBoot);
+-        assert_eq!(kind_of(&[0xd7, 0xb7, 0xab, 0x1e, 0, 0, 0, 0x40]).unwrap(), ImageKind::Dtbo);
++        assert_eq!(
++            kind_of(&[0xd7, 0xb7, 0xab, 0x1e, 0, 0, 0, 0x40]).unwrap(),
++            ImageKind::Dtbo
++        );
+         assert_eq!(kind_of(b"AVB0\0\0\0\x01").unwrap(), ImageKind::Vbmeta);
+-        assert_eq!(kind_of(b"\x7fELF\x02\x01\x01").unwrap(), ImageKind::Other, "a bootloader's program, which only its name places");
++        assert_eq!(
++            kind_of(b"\x7fELF\x02\x01\x01").unwrap(),
++            ImageKind::Other,
++            "a bootloader's program, which only its name places"
++        );
+         assert_eq!(kind_of(&[]).unwrap(), ImageKind::Other);
+     }
+ 
+@@ -762,19 +1057,43 @@ mod tests {
+ 
+     #[test]
+     fn filesystems_and_a_whole_super_are_told_by_what_they_start_with() {
+-        assert_eq!(kind_of(&filesystem(EROFS_MAGIC)).unwrap(), ImageKind::Filesystem(Filesystem::Erofs));
+-        assert_eq!(kind_of(&filesystem(F2FS_MAGIC)).unwrap(), ImageKind::Filesystem(Filesystem::F2fs));
+-        assert_eq!(kind_of(&filesystem(EXT4_MAGIC)).unwrap(), ImageKind::Filesystem(Filesystem::Ext4));
+-        assert_eq!(kind_of(&filesystem(EROFS_MAGIC)[..1026]).unwrap(), ImageKind::Other, "a file that ends inside the magic number");
+-        assert_eq!(kind_of(&vec![0u8; 16384]).unwrap(), ImageKind::Other, "an erased partition");
++        assert_eq!(
++            kind_of(&filesystem(EROFS_MAGIC)).unwrap(),
++            ImageKind::Filesystem(Filesystem::Erofs)
++        );
++        assert_eq!(
++            kind_of(&filesystem(F2FS_MAGIC)).unwrap(),
++            ImageKind::Filesystem(Filesystem::F2fs)
++        );
++        assert_eq!(
++            kind_of(&filesystem(EXT4_MAGIC)).unwrap(),
++            ImageKind::Filesystem(Filesystem::Ext4)
++        );
++        assert_eq!(
++            kind_of(&filesystem(EROFS_MAGIC)[..1026]).unwrap(),
++            ImageKind::Other,
++            "a file that ends inside the magic number"
++        );
++        assert_eq!(
++            kind_of(&vec![0u8; 16384]).unwrap(),
++            ImageKind::Other,
++            "an erased partition"
++        );
+         // The start of a Xiaomi 13 Ultra's own super.
+-        let ishtar = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../skyward-lp/tests/ishtar-super-metadata.bin")).unwrap();
++        let ishtar = std::fs::read(concat!(
++            env!("CARGO_MANIFEST_DIR"),
++            "/../skyward-lp/tests/ishtar-super-metadata.bin"
++        ))
++        .unwrap();
+         assert_eq!(kind_of(&ishtar).unwrap(), ImageKind::Super);
+         let mut image = Cursor::new(&ishtar);
+         check_super(&mut image, 9_663_676_416).unwrap();
+         check_super(&mut image, 1 << 40).unwrap();
+         let err = check_super(&mut image, 9_663_676_416 - 4096).unwrap_err();
+-        assert!(format!("{err:#}").contains("a super of 9663676416 bytes"), "{err:#}");
++        assert!(
++            format!("{err:#}").contains("a super of 9663676416 bytes"),
++            "{err:#}"
++        );
+     }
+ 
+     /// A sparse image with 4096-byte blocks, made of `chunks`: each a
+@@ -782,14 +1101,25 @@ mod tests {
+     fn sparse(chunks: &[(ChunkType, u32, &[u8])]) -> Vec<u8> {
+         let header = FileHeader {
+             block_size: android_sparse_image::DEFAULT_BLOCKSIZE,
+-            blocks: chunks.iter().filter(|(kind, ..)| *kind != ChunkType::Crc32).map(|(_, blocks, _)| blocks).sum(),
++            blocks: chunks
++                .iter()
++                .filter(|(kind, ..)| *kind != ChunkType::Crc32)
++                .map(|(_, blocks, _)| blocks)
++                .sum(),
+             chunks: chunks.len() as u32,
+             checksum: 0,
+         };
+         let mut out = header.to_bytes().to_vec();
+         for &(chunk_type, chunk_size, data) in chunks {
+             let total_size = (CHUNK_HEADER_BYTES_LEN + data.len()) as u32;
+-            out.extend_from_slice(&ChunkHeader { chunk_type, chunk_size, total_size }.to_bytes());
++            out.extend_from_slice(
++                &ChunkHeader {
++                    chunk_type,
++                    chunk_size,
++                    total_size,
++                }
++                .to_bytes(),
++            );
+             out.extend_from_slice(data);
+         }
+         out
+@@ -814,10 +1144,19 @@ mod tests {
+         let layout = Layout::read(&mut Cursor::new(&file), file.len() as u64).unwrap();
+         assert!(layout.sparse);
+         assert_eq!(layout.size, 9 * 4096);
+-        assert_eq!(layout.runs.iter().map(|run| (run.at, run.len)).collect::<Vec<_>>(), [(0, 8192), (5 * 4096, 8192), (7 * 4096, 4096)]);
++        assert_eq!(
++            layout
++                .runs
++                .iter()
++                .map(|run| (run.at, run.len))
++                .collect::<Vec<_>>(),
++            [(0, 8192), (5 * 4096, 8192), (7 * 4096, 4096)]
++        );
+         let mut whole = Vec::new();
+         let mut source = Cursor::new(&file);
+-        Expanded::new(&mut source, &layout).read_to_end(&mut whole).unwrap();
++        Expanded::new(&mut source, &layout)
++            .read_to_end(&mut whole)
++            .unwrap();
+         let mut expected = first.clone();
+         expected.extend_from_slice(&[0; 3 * 4096]);
+         expected.extend([1u8, 2, 3, 4].iter().cycle().take(2 * 4096));
+@@ -844,35 +1183,82 @@ mod tests {
+         let mut boot = boot_image(5000, &lz4_legacy(&recovery));
+         boot.resize(boot.len().div_ceil(4096) * 4096, 0);
+         let (head, rest) = boot.split_at(4096);
+-        let file = sparse(&[(ChunkType::Raw, 1, head), (ChunkType::Raw, (rest.len() / 4096) as u32, rest), (ChunkType::DontCare, 100, &[])]);
++        let file = sparse(&[
++            (ChunkType::Raw, 1, head),
++            (ChunkType::Raw, (rest.len() / 4096) as u32, rest),
++            (ChunkType::DontCare, 100, &[]),
++        ]);
+         let image = open(&mut Cursor::new(&file), file.len() as u64).unwrap();
+-        assert_eq!(image.kind, ImageKind::Boot { kernel: true, ramdisk: Ramdisk::Recovery }, "its ramdisk is read through the chunks");
++        assert_eq!(
++            image.kind,
++            ImageKind::Boot {
++                kernel: true,
++                ramdisk: Ramdisk::Recovery
++            },
++            "its ramdisk is read through the chunks"
++        );
+         assert_eq!(image.layout.size, boot.len() as u64 + 100 * 4096);
+ 
+         let erofs = filesystem(EROFS_MAGIC);
+         let file = sparse(&[(ChunkType::Raw, 4, &erofs), (ChunkType::Fill, 12, &[0; 4])]);
+-        assert_eq!(kind_of(&file).unwrap(), ImageKind::Filesystem(Filesystem::Erofs));
++        assert_eq!(
++            kind_of(&file).unwrap(),
++            ImageKind::Filesystem(Filesystem::Erofs)
++        );
+         let file = sparse(&[(ChunkType::DontCare, 16, &[])]);
+-        assert_eq!(kind_of(&file).unwrap(), ImageKind::Other, "an image of nothing");
++        assert_eq!(
++            kind_of(&file).unwrap(),
++            ImageKind::Other,
++            "an image of nothing"
++        );
+     }
+ 
+     #[test]
+     fn a_sparse_image_that_does_not_add_up_is_refused() {
+         let data = blocks(2, 0);
+-        let read = |file: &[u8]| Layout::read(&mut Cursor::new(file), file.len() as u64).map_err(|e| format!("{e:#}"));
++        let read = |file: &[u8]| {
++            Layout::read(&mut Cursor::new(file), file.len() as u64).map_err(|e| format!("{e:#}"))
++        };
+         let good = sparse(&[(ChunkType::Raw, 2, &data), (ChunkType::DontCare, 1, &[])]);
+         assert!(read(&good).is_ok());
+-        assert!(read(&good[..good.len() - 12 - 4096]).unwrap_err().contains("past the"), "a file cut short");
+-        assert!(read(&sparse(&[(ChunkType::Raw, 3, &data)])).unwrap_err().contains("brings 8192 bytes for 12288"));
+-        assert!(read(&sparse(&[(ChunkType::Fill, 1, &[0; 8])])).unwrap_err().contains("a fill takes 4"));
+-        assert!(read(&sparse(&[(ChunkType::DontCare, 1, &[0; 4])])).unwrap_err().contains("leaves as it is"));
++        assert!(
++            read(&good[..good.len() - 12 - 4096])
++                .unwrap_err()
++                .contains("past the"),
++            "a file cut short"
++        );
++        assert!(
++            read(&sparse(&[(ChunkType::Raw, 3, &data)]))
++                .unwrap_err()
++                .contains("brings 8192 bytes for 12288")
++        );
++        assert!(
++            read(&sparse(&[(ChunkType::Fill, 1, &[0; 8])]))
++                .unwrap_err()
++                .contains("a fill takes 4")
++        );
++        assert!(
++            read(&sparse(&[(ChunkType::DontCare, 1, &[0; 4])]))
++                .unwrap_err()
++                .contains("leaves as it is")
++        );
+         // A header that tells of more blocks than the chunks make up.
+         let mut short = good.clone();
+         short[16..20].copy_from_slice(&9u32.to_le_bytes());
+-        assert!(read(&short).unwrap_err().contains("12288 bytes of an image of 36864"), "{:?}", read(&short));
++        assert!(
++            read(&short)
++                .unwrap_err()
++                .contains("12288 bytes of an image of 36864"),
++            "{:?}",
++            read(&short)
++        );
+         let mut version = good.clone();
+         version[4] = 2;
+-        assert!(read(&version).unwrap_err().contains("sparse image's header"));
++        assert!(
++            read(&version)
++                .unwrap_err()
++                .contains("sparse image's header")
++        );
+         let mut unknown = good;
+         unknown[28] = 0xff;
+         assert!(read(&unknown).unwrap_err().contains("chunk 0"));
+@@ -893,11 +1279,34 @@ mod tests {
+ 
+     #[test]
+     fn only_partitions_the_phone_has_in_both_slots_are_offered() {
+-        let dir = phone(&["boot_a", "boot_b", "recovery_a", "recovery_b", "init_boot_a", "init_boot_b", "vbmeta_a", "vbmeta_b", "vbmeta_system_a"]);
+-        let both = ImageKind::Boot { kernel: true, ramdisk: Ramdisk::Recovery };
+-        assert_eq!(names(&targets(both, None, dir.path(), &[]).unwrap()), [("recovery", Place::Slotted), ("boot", Place::Slotted)]);
+-        assert_eq!(names(&targets(ImageKind::Vbmeta, None, dir.path(), &[]).unwrap()), [("vbmeta", Place::Slotted)]);
+-        assert!(targets(ImageKind::Dtbo, None, dir.path(), &[]).unwrap().is_empty());
++        let dir = phone(&[
++            "boot_a",
++            "boot_b",
++            "recovery_a",
++            "recovery_b",
++            "init_boot_a",
++            "init_boot_b",
++            "vbmeta_a",
++            "vbmeta_b",
++            "vbmeta_system_a",
++        ]);
++        let both = ImageKind::Boot {
++            kernel: true,
++            ramdisk: Ramdisk::Recovery,
++        };
++        assert_eq!(
++            names(&targets(both, None, dir.path(), &[]).unwrap()),
++            [("recovery", Place::Slotted), ("boot", Place::Slotted)]
++        );
++        assert_eq!(
++            names(&targets(ImageKind::Vbmeta, None, dir.path(), &[]).unwrap()),
++            [("vbmeta", Place::Slotted)]
++        );
++        assert!(
++            targets(ImageKind::Dtbo, None, dir.path(), &[])
++                .unwrap()
++                .is_empty()
++        );
+     }
+ 
+     #[test]
+@@ -909,36 +1318,106 @@ mod tests {
+         assert_eq!(named("modem"), "modem");
+ 
+         let dir = phone(&[
+-            "boot_a", "boot_b", "recovery_a", "recovery_b", "vbmeta_a", "vbmeta_b", "vbmeta_system_a", "vbmeta_system_b", "modem_a", "modem_b",
+-            "super", "persist", "userdata", "sda",
++            "boot_a",
++            "boot_b",
++            "recovery_a",
++            "recovery_b",
++            "vbmeta_a",
++            "vbmeta_b",
++            "vbmeta_system_a",
++            "vbmeta_system_b",
++            "modem_a",
++            "modem_b",
++            "super",
++            "persist",
++            "userdata",
++            "sda",
+         ]);
+         let logical: Vec<String> = ["odm", "system", "vendor"].map(String::from).to_vec();
+         let of = |kind, named| targets(kind, named, dir.path(), &logical).unwrap();
+-        let both = ImageKind::Boot { kernel: true, ramdisk: Ramdisk::Recovery };
+-        assert_eq!(names(&of(both, Some("boot"))), [("boot", Place::Slotted), ("recovery", Place::Slotted)]);
+-        assert_eq!(names(&of(both, Some("vendor"))), [("recovery", Place::Slotted), ("boot", Place::Slotted)], "a name it does not fit says nothing");
+-        assert_eq!(names(&of(ImageKind::Vbmeta, Some("vbmeta_system"))), [("vbmeta_system", Place::Slotted), ("vbmeta", Place::Slotted)]);
++        let both = ImageKind::Boot {
++            kernel: true,
++            ramdisk: Ramdisk::Recovery,
++        };
++        assert_eq!(
++            names(&of(both, Some("boot"))),
++            [("boot", Place::Slotted), ("recovery", Place::Slotted)]
++        );
++        assert_eq!(
++            names(&of(both, Some("vendor"))),
++            [("recovery", Place::Slotted), ("boot", Place::Slotted)],
++            "a name it does not fit says nothing"
++        );
++        assert_eq!(
++            names(&of(ImageKind::Vbmeta, Some("vbmeta_system"))),
++            [
++                ("vbmeta_system", Place::Slotted),
++                ("vbmeta", Place::Slotted)
++            ]
++        );
+ 
+         let erofs = ImageKind::Filesystem(Filesystem::Erofs);
+-        assert_eq!(names(&of(erofs, None)), [("odm", Place::Logical), ("system", Place::Logical), ("vendor", Place::Logical)]);
+-        assert_eq!(names(&of(erofs, Some("vendor"))), [("vendor", Place::Logical), ("odm", Place::Logical), ("system", Place::Logical)]);
++        assert_eq!(
++            names(&of(erofs, None)),
++            [
++                ("odm", Place::Logical),
++                ("system", Place::Logical),
++                ("vendor", Place::Logical)
++            ]
++        );
++        assert_eq!(
++            names(&of(erofs, Some("vendor"))),
++            [
++                ("vendor", Place::Logical),
++                ("odm", Place::Logical),
++                ("system", Place::Logical)
++            ]
++        );
+         assert_eq!(
+             names(&of(ImageKind::Filesystem(Filesystem::Ext4), Some("modem"))),
+-            [("modem", Place::Slotted), ("odm", Place::Logical), ("system", Place::Logical), ("vendor", Place::Logical)],
++            [
++                ("modem", Place::Slotted),
++                ("odm", Place::Logical),
++                ("system", Place::Logical),
++                ("vendor", Place::Logical)
++            ],
+             "a filesystem named for a partition the phone has in both slots"
+         );
+ 
+-        assert_eq!(names(&of(ImageKind::Other, Some("modem"))), [("modem", Place::Slotted)]);
+-        assert_eq!(names(&of(ImageKind::Other, Some("system"))), [("system", Place::Logical)]);
+-        assert!(of(ImageKind::Other, None).is_empty(), "nothing says where it goes");
++        assert_eq!(
++            names(&of(ImageKind::Other, Some("modem"))),
++            [("modem", Place::Slotted)]
++        );
++        assert_eq!(
++            names(&of(ImageKind::Other, Some("system"))),
++            [("system", Place::Logical)]
++        );
++        assert!(
++            of(ImageKind::Other, None).is_empty(),
++            "nothing says where it goes"
++        );
+         for kept in ["persist", "userdata", "sda", "super", "no_such"] {
+-            assert!(of(ImageKind::Other, Some(kept)).is_empty(), "{kept} is the phone's own to keep");
++            assert!(
++                of(ImageKind::Other, Some(kept)).is_empty(),
++                "{kept} is the phone's own to keep"
++            );
+         }
+-        assert_eq!(names(&of(erofs, Some("userdata"))).len(), 3, "a filesystem still fits the logical partitions");
++        assert_eq!(
++            names(&of(erofs, Some("userdata"))).len(),
++            3,
++            "a filesystem still fits the logical partitions"
++        );
+ 
+-        assert_eq!(names(&of(ImageKind::Super, Some("vendor"))), [("super", Place::Single)]);
++        assert_eq!(
++            names(&of(ImageKind::Super, Some("vendor"))),
++            [("super", Place::Single)]
++        );
+         let none = phone(&["boot_a", "boot_b"]);
+-        assert!(targets(ImageKind::Super, None, none.path(), &[]).unwrap().is_empty());
++        assert!(
++            targets(ImageKind::Super, None, none.path(), &[])
++                .unwrap()
++                .is_empty()
++        );
+     }
+ 
+     /// A partition of `size` bytes filled with 0xAA, so untouched bytes
+@@ -951,14 +1430,22 @@ mod tests {
+ 
+     fn flash_all(image: &[u8], devices: &[PathBuf]) -> Result<Vec<(u64, u64)>> {
+         let mut seen = Vec::new();
+-        flash(&mut Cursor::new(image), image.len() as u64, devices, &mut |done, total| seen.push((done, total)))?;
++        flash(
++            &mut Cursor::new(image),
++            image.len() as u64,
++            devices,
++            &mut |done, total| seen.push((done, total)),
++        )?;
+         Ok(seen)
+     }
+ 
+     #[test]
+     fn an_unsigned_image_leaves_the_rest_of_the_partition_alone() {
+         let dir = tempfile::tempdir().unwrap();
+-        let slots = [partition(dir.path(), "dtbo_a", 3 << 20), partition(dir.path(), "dtbo_b", 3 << 20)];
++        let slots = [
++            partition(dir.path(), "dtbo_a", 3 << 20),
++            partition(dir.path(), "dtbo_b", 3 << 20),
++        ];
+         let image: Vec<u8> = (0..(1 << 20) + 300).map(|i| (i % 251) as u8).collect();
+         let seen = flash_all(&image, &slots).unwrap();
+         for slot in &slots {
+@@ -1011,14 +1498,23 @@ mod tests {
+     fn write_all(file: &[u8], devices: &[PathBuf], footer: bool) -> Result<Vec<(u64, u64)>> {
+         let layout = Layout::read(&mut Cursor::new(file), file.len() as u64)?;
+         let mut seen = Vec::new();
+-        write(&mut Cursor::new(file), &layout, devices, footer, &mut |done, total| seen.push((done, total)))?;
++        write(
++            &mut Cursor::new(file),
++            &layout,
++            devices,
++            footer,
++            &mut |done, total| seen.push((done, total)),
++        )?;
+         Ok(seen)
+     }
+ 
+     #[test]
+     fn a_sparse_image_is_written_chunk_by_chunk_and_what_it_leaves_out_stays() {
+         let dir = tempfile::tempdir().unwrap();
+-        let slots = [partition(dir.path(), "modem_a", 12 * 4096), partition(dir.path(), "modem_b", 12 * 4096)];
++        let slots = [
++            partition(dir.path(), "modem_a", 12 * 4096),
++            partition(dir.path(), "modem_b", 12 * 4096),
++        ];
+         let (first, second) = (blocks(2, 0x11), blocks(1, 0x77));
+         let file = sparse(&[
+             (ChunkType::Raw, 2, &first),
+@@ -1031,13 +1527,24 @@ mod tests {
+         for slot in &slots {
+             let got = std::fs::read(slot).unwrap();
+             assert_eq!(&got[..8192], &first[..]);
+-            assert!(got[8192..5 * 4096].iter().all(|&b| b == 0xaa), "left as the partition had it");
+-            assert!(got[5 * 4096..7 * 4096].chunks(4).all(|four| four == [1, 2, 3, 4]));
++            assert!(
++                got[8192..5 * 4096].iter().all(|&b| b == 0xaa),
++                "left as the partition had it"
++            );
++            assert!(
++                got[5 * 4096..7 * 4096]
++                    .chunks(4)
++                    .all(|four| four == [1, 2, 3, 4])
++            );
+             assert_eq!(&got[7 * 4096..8 * 4096], &second[..]);
+             assert!(got[8 * 4096..].iter().all(|&b| b == 0xaa));
+         }
+         let total = 5 * 4096 * 2 * 2;
+-        assert_eq!(seen.last(), Some(&(total, total)), "only what is written is counted, and read back");
++        assert_eq!(
++            seen.last(),
++            Some(&(total, total)),
++            "only what is written is counted, and read back"
++        );
+         assert!(seen.windows(2).all(|w| w[0].0 < w[1].0));
+ 
+         let large = sparse(&[(ChunkType::DontCare, 13, &[])]);
+@@ -1049,8 +1556,15 @@ mod tests {
+     #[test]
+     fn on_the_phone_a_sparse_image_goes_into_a_block_device_as_into_a_partition() {
+         let run = |args: &[&str]| {
+-            let out = std::process::Command::new("/system/bin/losetup").args(args).output().unwrap();
+-            assert!(out.status.success(), "losetup {args:?}: {}", String::from_utf8_lossy(&out.stderr));
++            let out = std::process::Command::new("/system/bin/losetup")
++                .args(args)
++                .output()
++                .unwrap();
++            assert!(
++                out.status.success(),
++                "losetup {args:?}: {}",
++                String::from_utf8_lossy(&out.stderr)
++            );
+             String::from_utf8(out.stdout).unwrap().trim().to_string()
+         };
+         let dir = tempfile::tempdir().unwrap();
+@@ -1071,8 +1585,15 @@ mod tests {
+         assert_eq!(seen.last(), Some(&(total, total)));
+         let got = std::fs::read(&device).unwrap();
+         assert!(got[..700 * 4096] == first[..]);
+-        assert!(got[700 * 4096..1700 * 4096].iter().all(|&b| b == 0xaa), "left as the device had it");
+-        assert!(got[1700 * 4096..2300 * 4096].chunks(4).all(|four| four == [9, 8, 7, 6]));
++        assert!(
++            got[700 * 4096..1700 * 4096].iter().all(|&b| b == 0xaa),
++            "left as the device had it"
++        );
++        assert!(
++            got[1700 * 4096..2300 * 4096]
++                .chunks(4)
++                .all(|four| four == [9, 8, 7, 6])
++        );
+         assert!(got[2300 * 4096..2303 * 4096] == second[..]);
+         assert!(got[2303 * 4096..].iter().all(|&b| b == 0xaa));
+         run(&["-d", device.to_str().unwrap()]);
+@@ -1099,6 +1620,9 @@ mod tests {
+         write_all(&sparse_image, &slots, true).unwrap();
+         let got = std::fs::read(&slots[0]).unwrap();
+         assert_eq!(&got[..image.len()], &image[..]);
+-        assert!(got[image.len()..].iter().all(|&b| b == 0xaa), "a sparse image says itself where everything goes");
++        assert!(
++            got[image.len()..].iter().all(|&b| b == 0xaa),
++            "a sparse image says itself where everything goes"
++        );
+     }
+ }
+diff --git a/crates/skyward-pack/src/main.rs b/crates/skyward-pack/src/main.rs
+index 29acb88..16621ad 100644
+--- a/crates/skyward-pack/src/main.rs
++++ b/crates/skyward-pack/src/main.rs
+@@ -85,6 +85,16 @@ enum Cmd {
+         #[arg(long)]
+         out: Option<PathBuf>,
+     },
++    /// Replace `system/bin/recovery` inside an existing Skyward recovery image
++    /// and re-emit the partition image with a fresh unsigned AVB footer.
++    PatchRecovery {
++        #[arg(long)]
++        base: PathBuf,
++        #[arg(long)]
++        binary: PathBuf,
++        #[arg(long)]
++        out: PathBuf,
++    },
+     /// Take what a device's own partitions say of the programs they carry
+     /// out of its stock build's full update package on its server: the
+     /// init scripts, the service descriptions, the accounts and the build
+@@ -186,6 +196,17 @@ fn main() -> Result<()> {
+                 None => Ok(()),
+             }
+         }
++        Cmd::PatchRecovery { base, binary, out } => {
++            let size = partition_size(&base)?;
++            let mut img = BootImage::read(&base)?;
++            let mut rd = Ramdisk::decode(&img.ramdisk)?;
++            rd.replace(paths::RECOVERY, std::fs::read(&binary).with_context(|| format!("read {}", binary.display()))?)?;
++            img.ramdisk = rd.encode()?;
++            let bytes = img.to_bytes()?;
++            let rollback_index = avb::stock_rollback_index(&std::fs::read(&base).with_context(|| format!("read {}", base.display()))?)
++                .with_context(|| format!("{} has no vbmeta image the rollback index is read of", base.display()))?;
++            write(&out, &img, &avb::footed(&bytes, "recovery", size, &Sha256::digest(&bytes), rollback_index)?)
++        }
+         Cmd::Described { config, partitions, out } => {
+             let stock = skyward_config::DeviceConfig::load(&config)?.stock.with_context(|| format!("{} names no stock build", config.display()))?;
+             let partitions = if partitions.is_empty() { skyward_programs::phone::PARTITIONS.map(str::to_string).to_vec() } else { partitions };
+diff --git a/crates/skyward-crypto/src/gsi.rs b/crates/skyward-crypto/src/gsi.rs
+new file mode 100644
+index 0000000..bdb8c64
+--- /dev/null
++++ b/crates/skyward-crypto/src/gsi.rs
+@@ -0,0 +1,31 @@
++/// Whether a system property file or init command explicitly enables GSI
++/// mode. Comments and a value of zero do not select the alternate Gatekeeper
++/// UID range.
++#[cfg_attr(not(target_os = "android"), allow(dead_code))]
++pub(crate) fn image_running(text: &str) -> bool {
++    text.lines().any(|line| {
++        let line = line.trim();
++        if line.is_empty() || line.starts_with('#') {
++            return false;
++        }
++        if let Some((name, value)) = line.split_once('=') {
++            return name.trim() == "ro.gsid.image_running" && value.trim() == "1";
++        }
++        let fields = line.split_whitespace().collect::<Vec<_>>();
++        fields.as_slice() == ["setprop", "ro.gsid.image_running", "1"]
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::image_running;
++
++    #[test]
++    fn only_an_explicit_enabled_property_selects_the_gsi_uid_range() {
++        assert!(image_running("ro.gsid.image_running=1\n"));
++        assert!(image_running("on boot\n    setprop ro.gsid.image_running 1\n"));
++        assert!(!image_running("# ro.gsid.image_running=1\nro.gsid.image_running=0\n"));
++        assert!(!image_running("ro.gsid.image_running=10\n"));
++        assert!(!image_running("setprop ro.gsid.image_running 0\n"));
++    }
++}

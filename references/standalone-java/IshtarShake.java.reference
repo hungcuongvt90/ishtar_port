@@ -1,0 +1,59 @@
+package android.hardware;
+
+import android.app.Application;
+import android.os.Handler;
+import java.util.IdentityHashMap;
+
+/** OplusGestureUI has no wake-up chop sensor on ishtar. Its own service still
+ * decides when to subscribe, which action to take and whether the UI allows it. */
+final class IshtarShake implements SensorEventListener {
+    private static final int CHOP = 33171085;
+    private static final class Active {
+        static final IdentityHashMap<SensorEventListener, IshtarShake> listeners = new IdentityHashMap<>();
+    }
+    private final SensorEventListener target;
+    private final IshtarMotion motion = new IshtarMotion();
+    private volatile boolean closed;
+
+    private IshtarShake(SensorEventListener target) { this.target = target; }
+
+    private static boolean gesture() {
+        String name = Application.getProcessName();
+        return "com.oplus.gesture".equals(name) || "com.oplus.gesture.ui".equals(name);
+    }
+
+    // Called only on the original null return path. Never use the rear light sensor.
+    static Sensor missing(SensorManager manager, int type, boolean wake) {
+        if (type != CHOP || !wake || !gesture()) return null;
+        return manager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION, false);
+    }
+    private static boolean isTarget(SensorEventListener listener) {
+        return listener != null && "ya.w".equals(listener.getClass().getName()) && gesture();
+    }
+    static boolean register(SensorManager manager, SensorEventListener listener, Sensor sensor, int rate) {
+        if (sensor == null || sensor.getType() != Sensor.TYPE_LINEAR_ACCELERATION || !isTarget(listener))
+            return manager.registerListener(listener, sensor, rate, (Handler)null);
+        synchronized (Active.listeners) {
+            if (Active.listeners.containsKey(listener)) return true;
+            IshtarShake wrapper = new IshtarShake(listener);
+            if (!manager.registerListener(wrapper, sensor, 20000, (Handler)null)) return false;
+            Active.listeners.put(listener, wrapper);
+            return true;
+        }
+    }
+    static SensorEventListener remove(SensorEventListener listener) {
+        if (!isTarget(listener)) return listener;
+        synchronized (Active.listeners) {
+            IshtarShake old = Active.listeners.remove(listener);
+            if (old == null) return listener;
+            old.closed = true;
+            return old;
+        }
+    }
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    public void onSensorChanged(SensorEvent event) {
+        if (!closed && motion.sample(event.timestamp, event.values)) {
+            target.onSensorChanged(new SensorEvent(event.sensor, event.accuracy, event.timestamp, new float[]{1f}));
+        }
+    }
+}

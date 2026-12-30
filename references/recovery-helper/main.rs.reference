@@ -1,0 +1,2 @@
+// Compatibility entry for older build commands. Cargo uses src/ directly.
+include!("src/main.rs");

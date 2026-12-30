@@ -1,0 +1,12 @@
+#!/bin/sh
+# Host-only. The Python driver groups all independent failures in one report.
+set -eu
+umask 077
+export LC_ALL=C
+src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export PYTHONPATH="$src"
+if [ "${1-}" = --v21 ]; then
+    shift
+    exec python3 -Bu "$src/pack_v21.py" "$@"
+fi
+exec python3 -u "$src/builder.py" "$@"
