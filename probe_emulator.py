@@ -73,6 +73,7 @@ def _evidence(work, pins):
             'Emulator DEX readback differs from tested files')
     lines = (work / LOG).read_text().splitlines()
     require('PASS Android boot task and tether callback registration' in lines
+            and 'PASS partial USB readiness, active peer, stop and stale retry' in lines
             and any(line.startswith('PASS tether link transitions') for line in lines),
             'Missing ART startup or tether transition results')
     return result

@@ -1,21 +1,26 @@
 # Global recovery release
 
-ZIP label: **V22**. Production source names remain versionless.
+ZIP label: **V23**. Production source names remain versionless.
 
-Archive: `ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V22.zip`
+Archive: `ColorOS17_CPH2841_17.0.2.300_EX01_VN_R8_RECOVERY_ishtar_SKYWARD_V23.zip`
 
-The archive and adjacent `.zip.sha256` file go under `patched/`. The build result is in `.ishtar-work/global-kernel-release/release-verified.json`. The original V21 archives have a stale installer checksum. V21_FIXED repairs that checksum but was reported stuck at the Find X animation. Do not use those builds as a fallback.
+The archive and adjacent `.zip.sha256` file go under `patched/`. The build result is in `.ishtar-work/global-tether-release/release-verified.json`. The original V21 archives have a stale installer checksum. V21_FIXED repairs that checksum but was reported stuck at the Find X animation. Do not use those builds as a fallback.
 
-The tethering helper now uses ordinary callbacks. The original DEX threw BootstrapMethodError on Android 17 because the runtime's LambdaMetafactory returns null. The build rejects dynamic call sites in the helper, re-renders the installer from the final ZIP, and checks the embedded kernel against the CI Image. The emulator mode below reuses only the pinned framework inputs, replaces classes8.dex, audits the four JARs, and tests the exact repaired DEX on API 37. It records an emulator receipt separately from earlier physical device checks. The system UID network listener and actual Xiaomi boot still require phone testing.
+On the V22 Xiaomi, both hotspot (wlan2) and USB RNDIS (rndis0) reported TetheredState with no error, but the kernel policy stayed empty. Android netd rejects the pseudo-interface all. The kernel and framework now use the permanent lo interface for the control file. Downstream and upstream indices still come from the actual tethering and network callbacks. Delayed interfaces get bounded retries, and disconnects cancel pending selections. Setup failures are logged and cannot mark the service ready. The helper retains the Android 17 boot fix: no dynamic callback call sites.
+
+The full Global ZIP installs the kernel and framework together. The separate AnyKernel3 ZIP is an optional kernel-only test for an unmodified V22 boot and root vbmeta on the active Skyward slot. It cannot fix the V22 framework by itself. Do not install it on top of V23. Both commands require the verified CI import described in [the kernel notes](kernel/README.md).
 
 ```sh
-sh ishtar-port/build.sh --release --label V22 --emulator emulator-5580 \
+python3 -B ishtar-port/anykernel.py --source .ishtar-work/reconstructed-base/*_SKYWARD_V20.zip \
+  --kernel-build .ishtar-work/tethering/repository-ci/verified-52874246742 \
+  --work .ishtar-work/anykernel-release --output patched/AnyKernel3_ishtar_V23.zip
+sh ishtar-port/build.sh --release --label V23 --serial DEVICE_SERIAL \
   --source .ishtar-work/reconstructed-base/*_SKYWARD_V20.zip \
-  --kernel-build .ishtar-work/tethering/repository-ci/verified-52857586933 \
-  --work .ishtar-work/global-kernel-release
+  --kernel-build .ishtar-work/tethering/repository-ci/verified-52874246742 \
+  --work .ishtar-work/global-tether-release
 ```
 
-This release target adds the stock Xiaomi OTG Settings connection, the read-only 90 W wired specification, scoped kernel TTL/hop-limit compensation for hotspot and USB tethering, and the existing kernel power-efficient workqueue option. The exact GKI source, compiler, original module certificate and ABI are pinned in [the kernel inputs](kernel/inputs.json). No charging-rate cap, frequency limit or thermal override is introduced.
+This release target includes the stock Xiaomi OTG Settings connection, the read-only 90 W wired specification, scoped kernel TTL/hop-limit compensation for hotspot and USB tethering, and the existing kernel power-efficient workqueue option. The exact GKI source, compiler, original module certificate and ABI are pinned in [the kernel inputs](kernel/inputs.json). No charging-rate cap, frequency limit or thermal override is introduced.
 
 The consolidated Java bundle retains the display, haptic, touch, charging, Android Auto, Photos, sensor and IR ports. The Find X boot animation, Phone Manager/StdSP relocation, signed App Market, native installer behavior and user-validated OPPO Cloud restore configuration are carried forward. The release pipeline checks every retained filesystem path, byte and attribute and all fourteen recovery images.
 

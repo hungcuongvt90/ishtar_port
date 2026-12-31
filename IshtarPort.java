@@ -942,12 +942,14 @@ import java.util.concurrent.Executor;
 /** Selects active tether links; all packet changes happen in the matching kernel. */
 public final class IshtarTethering {
     static final String PARAMETER="ishtar_tether_ttl";
+    // netd rejects the pseudo-interfaces "all" and "default". lo is permanent;
+    // it hosts the control file, never a forwarding selection.
+    static final String CONTROL="lo";
     private static final String TAG="IshtarTethering";
     private static final String HARDWARE_OFFLOAD="tether_offload_disabled";
     private static boolean scheduled;
-    private static boolean initialized;
-    private static IshtarTethering instance;
-    private final Context context;
+    private static Handler worker;
+    private static volatile IshtarTethering instance;
     private final Handler handler;
     private final ConnectivityManager connectivity;
     private final Object manager;
@@ -956,6 +958,12 @@ public final class IshtarTethering {
     private final Kernel kernel;
     private Network network;
     private Object callback;
+    private ConnectivityManager.NetworkCallback listener;
+    private int retries;
+    private boolean closed;
+    private final Runnable refresh=new Runnable() {
+        @Override public void run() { updateLinks(true); }
+    };
 
     interface Kernel {
         void write(String policy) throws Exception;
@@ -979,11 +987,17 @@ public final class IshtarTethering {
             android.os.Parcel request=android.os.Parcel.obtain(),reply=android.os.Parcel.obtain();
             try {
                 request.writeInterfaceToken(DESCRIPTOR);
-                request.writeInt(4);request.writeInt(1);request.writeString("all");request.writeString(PARAMETER);
+                request.writeInt(4);request.writeInt(1);request.writeString(CONTROL);request.writeString(PARAMETER);
                 if(transaction==SET) request.writeString(value);
                 if(!service.transact(transaction,request,reply,0))
                     throw new IllegalStateException("Netd transaction unavailable");
-                reply.readException();
+                try { reply.readException(); }
+                catch (RuntimeException failure) {
+                    if (transaction==GET && failure.getClass().getName().equals("android.os.ServiceSpecificException")
+                        && failure.getClass().getField("errorCode").getInt(failure)==android.system.OsConstants.ENOENT)
+                        throw new java.io.FileNotFoundException(PARAMETER);
+                    throw failure;
+                }
                 return transaction==GET ? reply.readString().trim() : null;
             } finally { reply.recycle();request.recycle(); }
         }
@@ -1022,38 +1036,58 @@ public final class IshtarTethering {
         }
     }
 
-    private static Set<Integer> indices(Set<String> names) throws Exception {
+    private static Set<Integer> indices(Set<String> names) {
         Set<Integer> result=new TreeSet<>();
         for (String name:names) {
-            NetworkInterface link=NetworkInterface.getByName(name);
-            if (link==null || link.getIndex()<=0 || !link.isUp()) return java.util.Collections.emptySet();
-            result.add(link.getIndex());
+            try {
+                NetworkInterface link=NetworkInterface.getByName(name);
+                if (link!=null && link.getIndex()>0 && link.isUp()) result.add(link.getIndex());
+            } catch (java.net.SocketException changing) { /* Retry this link without losing its peers. */ }
         }
         return result;
     }
 
     private IshtarTethering(Context context,Handler handler,Kernel kernel) throws Exception {
-        this.context=context;this.handler=handler;this.kernel=kernel;
+        this.handler=handler;this.kernel=kernel;
         connectivity=context.getSystemService(ConnectivityManager.class);
         manager=context.getSystemService("tethering");
         if (connectivity==null || manager==null) throw new IllegalStateException("Missing tethering service");
     }
 
     private void update() {
-        try { apply(kernel,policy(indices(downstream),indices(upstream))); }
-        catch (Exception failure) {
-            try { kernel.write(";"); } catch (Exception clearing) { failure.addSuppressed(clearing); }
-            Log.w(TAG,"Kernel tether policy unavailable",failure);
-        }
+        handler.removeCallbacks(refresh);
+        retries=0;
+        updateLinks(false);
     }
 
-    private void links(LinkProperties properties) throws Exception {
+    // RNDIS and stacked upstream interfaces may appear after their callback.
+    // Resolve the current names again, never a previously queued pair of indices.
+    private void updateLinks(boolean retry) {
+        if (closed) return;
+        boolean pending;
+        try {
+            if (retry && network!=null && !downstream.isEmpty())
+                readUpstream(connectivity.getLinkProperties(network));
+            Set<Integer> down=indices(downstream),up=indices(upstream);
+            String selection=policy(down,up);
+            apply(kernel,selection);
+            pending=!downstream.isEmpty() && network!=null &&
+                (up.isEmpty() || up.size()!=upstream.size() || down.size()!=downstream.size());
+            if (!pending || retries==5) Log.i(TAG,"Tether links: "+selection);
+        } catch (Exception | LinkageError failure) {
+            try { kernel.write(";"); } catch (Exception | LinkageError clearing) { failure.addSuppressed(clearing); }
+            Log.w(TAG,"Kernel tether policy unavailable",failure);
+            pending=true;
+        }
+        if (pending && retries<5) handler.postDelayed(refresh,250L << retries++);
+    }
+
+    private void readUpstream(LinkProperties properties) throws Exception {
         upstream.clear();
         if (properties!=null) {
             Collection<?> names=(Collection<?>)LinkProperties.class.getMethod("getAllInterfaceNames").invoke(properties);
             for (Object name:names) upstream.add((String)name);
         }
-        update();
     }
 
     static boolean tetherType(int type) { return type==0 || type==1 || type==4; }
@@ -1096,17 +1130,33 @@ public final class IshtarTethering {
 
     private void register() throws Exception {
         registerTethering();
-        connectivity.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities().build(),
-            new ConnectivityManager.NetworkCallback() {
+        listener=new ConnectivityManager.NetworkCallback() {
                 public void onLinkPropertiesChanged(Network changed,LinkProperties properties) {
-                    if (!changed.equals(network)) return;
-                    try { links(properties); }
-                    catch (Exception failure) { upstream.clear();update(); }
+                    if (closed || !changed.equals(network)) return;
+                    try { readUpstream(properties); }
+                    catch (Exception | LinkageError failure) { upstream.clear();Log.w(TAG,"Upstream unavailable",failure); }
+                    update();
                 }
                 public void onLost(Network lost) {
-                    if (lost.equals(network)) { network=null;upstream.clear();update(); }
+                    if (!closed && lost.equals(network)) { network=null;upstream.clear();update(); }
                 }
-            },handler);
+            };
+        connectivity.registerNetworkCallback(new NetworkRequest.Builder().clearCapabilities().build(),listener,handler);
+    }
+
+    private void close() {
+        closed=true;
+        handler.removeCallbacks(refresh);
+        if (listener!=null) {
+            try { connectivity.unregisterNetworkCallback(listener); }
+            catch (RuntimeException | LinkageError failure) { Log.w(TAG,"Network cleanup",failure); }
+        }
+        if (callback!=null) {
+            try {
+                Class<?> type=Class.forName("android.net.TetheringManager$TetheringEventCallback");
+                manager.getClass().getMethod("unregisterTetheringEventCallback",type).invoke(manager,callback);
+            } catch (Exception | LinkageError failure) { Log.w(TAG,"Tether cleanup",failure); }
+        }
     }
 
     private Object dispatch(Object proxy,Method method,Object[] args) {
@@ -1115,14 +1165,19 @@ public final class IshtarTethering {
             if (method.getName().equals("equals")) return proxy==args[0];
             return TAG;
         }
+        if (closed) return null;
         try {
             if (method.getName().equals("onTetheredInterfacesChanged")) downlinks((Collection<?>)args[0]);
             else if (method.getName().equals("onUpstreamChanged")) {
                 network=(Network)args[0];
-                links(network==null?null:connectivity.getLinkProperties(network));
+                upstream.clear();
+                if (network!=null) readUpstream(connectivity.getLinkProperties(network));
+                update();
             }
-        } catch (Exception failure) {
-            downstream.clear();upstream.clear();update();
+        } catch (Exception | LinkageError failure) {
+            if (method.getName().equals("onUpstreamChanged")) upstream.clear();
+            else downstream.clear();
+            update();
             Log.w(TAG,"Tether callback unavailable",failure);
         }
         return null;
@@ -1137,12 +1192,25 @@ public final class IshtarTethering {
             // here: the donor ART boot class path has a stub LambdaMetafactory.
             Handler main=new Handler(Looper.getMainLooper());
             Runnable start=bootTask(context);
-            scheduled=true;
             if ("1".equals(properties.getMethod("get",String.class).invoke(null,"sys.boot_completed"))) {
-                main.post(start);return;
+                scheduled=main.post(start);return;
             }
+            // The vibration service can be created before broadcasts are ready.
+            // Fall back to the boot property if registration or delivery fails.
+            Runnable fallback=new Runnable() {
+                int remaining=30;
+                @Override public void run() {
+                    try {
+                        if ("1".equals(properties.getMethod("get",String.class).invoke(null,"sys.boot_completed")))
+                            start.run();
+                        else if (--remaining>0) main.postDelayed(this,5000);
+                    } catch (Exception | LinkageError failure) { Log.w(TAG,"Boot status unavailable",failure); }
+                }
+            };
+            scheduled=main.postDelayed(fallback,5000);
             android.content.BroadcastReceiver boot=new android.content.BroadcastReceiver() {
                 public void onReceive(Context ignored,android.content.Intent intent) {
+                    main.removeCallbacks(fallback);
                     try { context.unregisterReceiver(this); } catch (IllegalArgumentException alreadyRemoved) {}
                     main.post(start);
                 }
@@ -1151,6 +1219,7 @@ public final class IshtarTethering {
             filter.addAction(android.content.Intent.ACTION_BOOT_COMPLETED);
             context.registerReceiver(boot,filter,Context.RECEIVER_NOT_EXPORTED);
             if ("1".equals(properties.getMethod("get",String.class).invoke(null,"sys.boot_completed"))) {
+                main.removeCallbacks(fallback);
                 try { context.unregisterReceiver(boot); } catch (IllegalArgumentException alreadyRemoved) {}
                 main.post(start);
             }
@@ -1167,27 +1236,41 @@ public final class IshtarTethering {
     }
 
     private static synchronized void initialize(Context context) {
-            if (initialized) return;
-            initialized=true;
-            Netd kernel;
-            try { kernel=new Netd();kernel.read();apply(kernel,";"); }
-            catch (Exception originalKernel) { return; }
-            try {
-                // IPA hardware forwarding never reaches either kernel hook.
-                // Retain Android's BPF acceleration and its accounting/quotas.
-                if (Settings.Global.getInt(context.getContentResolver(),HARDWARE_OFFLOAD,0)!=1
-                    && !Settings.Global.putInt(context.getContentResolver(),HARDWARE_OFFLOAD,1))
-                    throw new IllegalStateException("Cannot select kernel tether forwarding");
-                HandlerThread thread=new HandlerThread(TAG);thread.start();
-                Handler handler=new Handler(thread.getLooper());
-                instance=new IshtarTethering(context,handler,kernel);
-                handler.post(new Runnable() {
-                    @Override public void run() {
-                        try { instance.register(); }
-                        catch (Exception | LinkageError failure) { Log.w(TAG,"Tether observer unavailable",failure); }
+        if (worker!=null || instance!=null) return;
+        HandlerThread thread=new HandlerThread(TAG);thread.start();
+        Handler handler=new Handler(thread.getLooper());
+        worker=handler;
+        handler.post(new Runnable() {
+            int attempts;
+            @Override public void run() {
+                IshtarTethering candidate=null;
+                try {
+                    Netd kernel=new Netd();
+                    kernel.read();
+                    apply(kernel,";");
+                    candidate=new IshtarTethering(context,handler,kernel);
+                    // Callbacks are serialized on this handler, after successful setup.
+                    candidate.register();
+                    // IPA bypasses both hooks. Retain Android's BPF acceleration and quotas.
+                    if (Settings.Global.getInt(context.getContentResolver(),HARDWARE_OFFLOAD,0)!=1
+                        && !Settings.Global.putInt(context.getContentResolver(),HARDWARE_OFFLOAD,1))
+                        throw new IllegalStateException("Cannot select kernel tether forwarding");
+                    instance=candidate;
+                    Log.i(TAG,"Kernel tether observer ready");
+                    return;
+                } catch (Exception | LinkageError failure) {
+                    if (candidate!=null) candidate.close();
+                    if (failure instanceof java.io.FileNotFoundException) {
+                        Log.i(TAG,"Kernel has no tether selector");
+                    } else {
+                        Log.w(TAG,"Tether setup failed on attempt "+(attempts+1),failure);
+                        if (attempts<5 && handler.postDelayed(this,1000L << attempts++)) return;
                     }
-                });
-            } catch (Exception failure) { Log.w(TAG,"Kernel tether initialization unavailable",failure); }
+                }
+                synchronized (IshtarTethering.class) { worker=null; }
+                thread.quit();
+            }
+        });
     }
 }
 """);

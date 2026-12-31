@@ -7,8 +7,8 @@
     "original_branch_revision": "b4f8da27b54d106d40561a94a671817e1ecd30d3",
     "release_prefix": "5.15.194-android13-8-ishtar-g",
     "repository": "hungcuongvt90/android_gki_kernel_5.15_common",
-    "revision": "44bdac44bc362aef768e549f340cb07d42b16012",
-    "tree": "eb2902e8069366dc741e52f5b856a0f062c694e4",
+    "revision": "19b3e0fa3789f73455e3f219d04027176380b647",
+    "tree": "f1a79c1d725a2fe5dc1cdbd6564919c6d1db1d7b",
     "workflow": ".github/workflows/build-ishtar.yml"
   },
   "clang_archive_sha256": "10da0fd589cb5288e6ce95c0b6b602f381c09f93f27e3cb6eb944e595a7d187d",
@@ -37,7 +37,7 @@
     "net/core/filter.c": "bba898e1910c2efabe803268587315fff25a3aeedee1b173905d0d13dfb3442a",
     "net/ipv4/ip_forward.c": "425d38d16c08bdc302aeec99808a1041fb9a0c321142febd4af4c7321f9facd4",
     "net/ipv6/ip6_output.c": "ceae4ee34cd59072e7c23aff2390e96ea551b87b34babe8e8552bcdadf74d83a",
-    "net/ishtar_tether.c": "4b139f396161366e35c3007b0af5512cb60b708fb3e9f982627981044c79075c"
+    "net/ishtar_tether.c": "393e438a86aa03711ccbc4d8644d5f022a27b226517efe2ec1437e213619a860"
   },
   "release": "5.15.194-android13-8-00019-gf4321180a397-ab15212794",
   "source_archive_sha256": "1fd1a4add252638e8ddcfa1b5a08f687212adf4a74ae80d0ae9568e8a8f913ca",

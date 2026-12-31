@@ -203,7 +203,10 @@ static int __init ishtar_tether_init(void)
 
 	if (err)
 		return err;
-	return register_net_sysctl(&init_net, "net/ipv4/conf/all",
+	/* netd requires an interface name. lo is permanent in init_net;
+	 * packet selection still uses only the configured interface indices.
+	 */
+	return register_net_sysctl(&init_net, "net/ipv4/conf/lo",
 				   ishtar_tether_table) ? 0 : -ENOMEM;
 }
 late_initcall(ishtar_tether_init);

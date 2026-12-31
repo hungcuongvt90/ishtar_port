@@ -23,7 +23,7 @@ The Global recovery pipeline accepts the verified kernel output described in
 ```sh
 export ANDROID_HOME="$HOME/Documents/workspace/work/android_sdk_root"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-sh ishtar-port/build.sh --release --label V22 --serial DEVICE_SERIAL \
+sh ishtar-port/build.sh --release --label V23 --serial DEVICE_SERIAL \
     --kernel-build NEW_KERNEL_OUTPUT \
     --work "$PWD/.ishtar-work/global-release"
 ```

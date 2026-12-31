@@ -24,22 +24,51 @@ public final class TetheringCheck {
         check(context.getApplicationInfo().uid==android.os.Process.myUid());
         Runnable task=IshtarTethering.bootTask(context);
         Class<?> type=IshtarTethering.class;
-        java.lang.reflect.Field initialized=type.getDeclaredField("initialized");
-        initialized.setAccessible(true);
-        check(!initialized.getBoolean(null));
-        task.run();
-        check(initialized.getBoolean(null));
+        java.lang.reflect.Field worker=type.getDeclaredField("worker");
+        worker.setAccessible(true);
         java.lang.reflect.Field instance=type.getDeclaredField("instance");
         instance.setAccessible(true);
+        check(worker.get(null)==null && instance.get(null)==null);
+        // A denied netd read must not publish a working instance or leave a
+        // second observer when both boot signals arrive together.
+        Handler pending;
+        synchronized (type) {
+            task.run();
+            pending=(Handler)worker.get(null);
+            task.run();
+            check(pending!=null && pending==worker.get(null));
+        }
+        java.util.concurrent.CountDownLatch first=new java.util.concurrent.CountDownLatch(1);
+        pending.post(new Runnable() { public void run() { first.countDown(); } });
+        check(first.await(5,java.util.concurrent.TimeUnit.SECONDS) || !pending.getLooper().getThread().isAlive());
         check(instance.get(null)==null);
+        pending.getLooper().quit();
         java.lang.reflect.Constructor<?> ctor=type.getDeclaredConstructor(Context.class,Handler.class,IshtarTethering.Kernel.class);
         ctor.setAccessible(true);
         Recording mock=new Recording();
-        IshtarTethering target=(IshtarTethering)ctor.newInstance(context,new Handler(Looper.getMainLooper()),mock);
+        Handler main=new Handler(Looper.getMainLooper());
+        IshtarTethering target=(IshtarTethering)ctor.newInstance(context,main,mock);
         target.registerTethering();
         java.lang.reflect.Field callback=type.getDeclaredField("callback");
         callback.setAccessible(true);
         check("IshtarTethering".equals(String.valueOf(callback.get(target))));
+        Class<?> api=Class.forName("android.net.TetheringManager$TetheringEventCallback");
+        java.lang.reflect.Method changed=api.getMethod("onTetheredInterfacesChanged",Set.class);
+        // Exercise the actual proxy and the emulator's active network. lo is a
+        // stand-in for an already up interface; no real policy is ever written.
+        android.net.ConnectivityManager cm=context.getSystemService(android.net.ConnectivityManager.class);
+        android.net.Network active=cm.getActiveNetwork();
+        check(active!=null);
+        api.getMethod("onUpstreamChanged",android.net.Network.class).invoke(callback.get(target),active);
+        changed.invoke(callback.get(target),new HashSet<>(Arrays.asList(new NativeLink(0,"lo"),new NativeLink(1,"rndis_missing"))));
+        check(mock.value.startsWith(java.net.NetworkInterface.getByName("lo").getIndex()+";") && !mock.value.endsWith(";"));
+        java.lang.reflect.Field retry=type.getDeclaredField("refresh");retry.setAccessible(true);
+        Runnable retryTask=(Runnable)retry.get(target);
+        check(main.hasCallbacks(retryTask));
+        changed.invoke(callback.get(target),java.util.Collections.emptySet());
+        check(mock.value.equals(";") && !main.hasCallbacks(retryTask));
+        retryTask.run();check(mock.value.equals(";"));
+        System.out.println("PASS partial USB readiness, active peer, stop and stale retry");
         System.out.println("PASS Android boot task and tether callback registration");
     }
     public static final class NativeRegexApi {
@@ -69,7 +98,13 @@ public final class TetheringCheck {
         NetdRecording() { attachInterface(null,IshtarTethering.Netd.DESCRIPTOR); }
         protected boolean onTransact(int code,android.os.Parcel data,android.os.Parcel reply,int flags) {
             check(flags==0);data.enforceInterface(IshtarTethering.Netd.DESCRIPTOR);
-            check(data.readInt()==4&&data.readInt()==1);check(data.readString().equals("all"));
+            check(data.readInt()==4&&data.readInt()==1);
+            String iface=data.readString();
+            if ("all".equals(iface) || "default".equals(iface)) {
+                reply.writeException(new IllegalArgumentException("netd: reserved interface"));
+                return true;
+            }
+            check("lo".equals(iface));
             check(data.readString().equals(IshtarTethering.PARAMETER));
             if(code==IshtarTethering.Netd.SET) { value=data.readString();writes++; }
             else { check(code==IshtarTethering.Netd.GET);reads++; }

@@ -21,7 +21,9 @@ The runtime selector remains inside the single `IshtarPort.java` bundle. It
 uses real TetheringManager callbacks for Wi-Fi hotspot, USB RNDIS and USB NCM,
 plus the selected upstream's actual link and stacked interfaces. The kernel
 accepts atomic updates through
-`/proc/sys/net/ipv4/conf/all/ishtar_tether_ttl` using the existing INetd API.
+`/proc/sys/net/ipv4/conf/lo/ishtar_tether_ttl` using the existing INetd API.
+Android rejects `all` and `default` as interface names. The permanent `lo`
+interface hosts the control file only; callback data selects forwarding links.
 Readback is checked. Stop, upstream loss or a failed update clears the policy.
 Kernel device-down/removal notification also invalidates old interface indices.
 The hardware IPA offload setting is disabled only when this kernel interface
@@ -70,7 +72,7 @@ four linker threads, matching the available GitHub CI runner CPUs.
 
 ```sh
 sh ishtar-port/kernel_build.sh COMMON_TAR_GZ CLANG_TAR_GZ NEW_KERNEL_OUTPUT
-sh ishtar-port/build.sh --release --label V22 --serial DEVICE_SERIAL \
+sh ishtar-port/build.sh --release --label V23 --serial DEVICE_SERIAL \
     --kernel-build NEW_KERNEL_OUTPUT --work NEW_RELEASE_OUTPUT
 ```
 
