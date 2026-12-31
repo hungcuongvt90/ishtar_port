@@ -1,4 +1,4 @@
-"""Build and probe the consolidated ports, then publish a labelled Global ZIP."""
+"""Build and probe the consolidated ports for Global or CN full GMS."""
 import argparse
 import fcntl
 from dataclasses import replace
@@ -51,6 +51,16 @@ RECEIPTS = {
     'build/source-sha256.json': 'f1b3d94a1be31849b0362e112a93cd85ff72882694dd2dba52e43dc9dae9cf20',
 }
 REFERENCE = '/my_stock/etc/ishtar-reference'
+CN_BASE_SHA = '855f3e6f43bceeed49e52c83727a9c96282aef62fc71e6a111190c1ade6add2e'
+CN_RECEIPTS = {
+    'probe-verified.json': 'cd26db2a22075939139b12e69e3c18376d65970bd393acbaa4bcc2f9daa3d352',
+    'release-verified.json': '3f006ca9e4f64b18a3eb2ad9748302bbb88967a11ea09fe325edffc69f03b471',
+    'system-verified.json': 'ce54142c1d144bb0e85434901754860cfcb475c2a9991d35b227160bf7784a28',
+    'gms-verified.json': 'e4a677649b0a6b866a4486d1016fbcbecc8f93c536493c5d6d2175c72a6a7502',
+    'cloud-compatibility.json': '8ffaa96b0695d0f7a2f56a1ff1872e3e3e7e76f5331fb532dbff07a69baf496d',
+    'build/source-sha256.json': RECEIPTS['build/source-sha256.json'],
+}
+CN_NAME = 'ColorOS17_PMA120_17.0.2.300_CN_GMS_R8_RECOVERY_ishtar_SKYWARD_'
 PACKAGES = {
     '/my_stock/priv-app/PhoneManager': ('com.coloros.phonemanager', 'PhoneManager.apk',
         '6bb35392b441881a0afe8cb7a4a216ef25815508a571fdeefcf671f114c5c37d'),
@@ -65,12 +75,17 @@ def write_json(path, value):
     path.write_text(json.dumps(value, sort_keys=True, indent=2) + '\n')
 
 
-def baseline(prior, source):
-    for name, pin in RECEIPTS.items():
+def baseline(prior, source, *, cn=False):
+    for name, pin in (CN_RECEIPTS if cn else RECEIPTS).items():
         require(digest(prior / name) == pin, 'Immutable base receipt ' + name)
     release = json.loads((prior / 'release-verified.json').read_text())
-    require(digest(source) == release['sha256'] == BASE_SHA
-            and source.stat().st_size == release['size'], 'Published Global base archive')
+    require(digest(source) == release['sha256'] == (CN_BASE_SHA if cn else BASE_SHA)
+            and source.stat().st_size == release['size'], 'Published regional base archive')
+    if cn:
+        signed = json.loads((prior / 'system-verified.json').read_text())
+        require(signed['images'] == release['images'] and set(signed['images']) == {n+'_a' for n in TARGETS}
+                and signed['avb_flags'] == 0 and signed['gms_receipt_sha256'] == CN_RECEIPTS['gms-verified.json'],
+                'Complete verified CN GMS base')
     old_sources = json.loads((prior / 'build/source-sha256.json').read_text())
     current = source_pins()
     verify_preserved(old_sources, current)
@@ -87,12 +102,19 @@ def baseline(prior, source):
     return current, rows
 
 
-def compose(before, replacements):
+def compose(before, replacements, *, cn=False):
     tree = dict(before)
-    require(REFERENCE not in tree and boot.PATH + '.reference' not in tree, 'Fresh port reference paths')
-    additions = {REFERENCE: replace(tree['/my_stock/etc'], size=0, override=b'')}
+    packages = {} if cn else PACKAGES
+    additions, modified = {}, []
+    if not cn:
+        require(REFERENCE not in tree and boot.PATH + '.reference' not in tree, 'Fresh port reference paths')
+        additions[REFERENCE] = replace(tree['/my_stock/etc'], size=0, override=b'')
+        original = tree[boot.PATH]
+        tree[boot.PATH] = original.changed(boot.trim(original.read()))
+        additions[boot.PATH + '.reference'] = original
+        modified.append(boot.PATH)
     moved = {}
-    for folder, (package, apk, pin) in PACKAGES.items():
+    for folder, (package, apk, pin) in packages.items():
         paths = {p for p in tree if p == folder or p.startswith(folder + '/')}
         require(folder in paths and folder + '/' + apk in paths, 'Complete audited package tree ' + package)
         require(boot.sha(tree[folder + '/' + apk].read()) == pin, 'Audited signed APK ' + package)
@@ -101,10 +123,7 @@ def compose(before, replacements):
             moved[path] = target + path[len(folder):] + ('.reference' if path == folder + '/' + apk else '')
     for old, new in moved.items():
         additions[new] = tree.pop(old)
-    original = tree[boot.PATH]
-    tree[boot.PATH] = original.changed(boot.trim(original.read()))
-    additions[boot.PATH + '.reference'] = original
-    modified = [boot.PATH]
+    whiteouts = {folder: before[boot.PATH] for folder in packages}
     for path, data in replacements.items():
         require(path.startswith('/system/framework/') and path.endswith('.jar') and path in tree, 'Existing framework path ' + path)
         if tree[path].read() == data:
@@ -116,6 +135,7 @@ def compose(before, replacements):
             reference = stale + '.ishtar-reference'
             require(reference not in tree, 'Fresh metadata reference ' + reference)
             moved[stale] = reference
+            whiteouts[stale] = tree[path]
             additions[reference] = tree.pop(stale)
     tree.update(additions)
     for path, node in before.items():
@@ -126,18 +146,15 @@ def compose(before, replacements):
     require(tree.keys() == (before.keys() - moved.keys()) | additions.keys(), 'Exact port path accounting')
     files = dict(additions)
     files.update({p: tree[p] for p in modified})
-    for folder in PACKAGES:
-        whiteout = str(PurePosixPath(folder).with_name('.wh.' + PurePosixPath(folder).name))
-        files[whiteout] = original.changed(b'')
-    for path in moved.keys() - {p for folder in PACKAGES for p in before if p == folder or p.startswith(folder + '/')}:
+    for path, template in whiteouts.items():
         whiteout = str(PurePosixPath(path).with_name('.wh.' + PurePosixPath(path).name))
-        files[whiteout] = original.changed(b'')
+        files[whiteout] = template.changed(b'')
     for path in list(files):
         for parent in PurePosixPath(path).parents:
             files[str(parent)] = tree[str(parent)]
     delta = {'modified': modified, 'relocated': moved, 'removed_without_reference': [],
              'added': sorted(additions.keys() - moved.values()),
-             'disabled_packages': [row[0] for row in PACKAGES.values()]}
+             'disabled_packages': [row[0] for row in packages.values()]}
     return tree, files, delta
 
 
@@ -148,14 +165,21 @@ def check_runtime(work, emulated):
         verify_native.check_probe(work)
 
 
-def preserved_ports(tree, prior, work, *, emulated=False):
+def preserved_ports(tree, prior, work, *, emulated=False, cn=False):
     check_runtime(work, emulated)
     jars = json.loads((work / 'build/verified.json').read_text())
     require(set(jars) == {'framework', 'services', 'oplus-services', 'telephony-common'}, 'Four V20 framework JARs')
     for name, pin in jars.items():
         require(boot.sha(tree['/system/framework/' + name + '.jar'].read())
                 == pin == digest(work / 'build' / (name + '.jar')), 'Freshly tested framework JAR ' + name)
-    require(boot.sha(tree[MARKET].read()) == MARKET_SHA, 'Original signed App Market retained')
+    if cn:
+        gms = json.loads((prior / 'gms-verified.json').read_text())
+        for app, pkg in [('play-store', 'com.android.vending'), ('gsf', 'com.google.android.gsf')]:
+            path, = gms['installed_package_paths'][pkg]
+            require(path.startswith('system:') and boot.sha(tree[path[7:]].read()) == gms['apps'][app]['sha256'],
+                    'Original signed CN GMS ' + app)
+    else:
+        require(boot.sha(tree[MARKET].read()) == MARKET_SHA, 'Original signed App Market retained')
     require(cloud_receipt(tree) == json.loads((prior / 'cloud-compatibility.json').read_text()),
             'User-validated OPPO Cloud restore configuration retained')
     android_auto.verify_tree(tree, prior / 'android-auto')
@@ -163,12 +187,12 @@ def preserved_ports(tree, prior, work, *, emulated=False):
     return jars
 
 
-def image(root, prior, work, rows, *, emulated=False):
+def image(root, prior, work, rows, *, emulated=False, cn=False):
     original = prior / 'signed/system.img'
     replacements = {'/system/framework/' + n + '.jar': (work / 'build' / (n + '.jar')).read_bytes()
                     for n in ('framework', 'services', 'oplus-services', 'telephony-common')}
-    tree, files, delta = compose(Image(original), replacements)
-    jars = preserved_ports(tree, prior, work, emulated=emulated)
+    tree, files, delta = compose(Image(original), replacements, cn=cn)
+    jars = preserved_ports(tree, prior, work, emulated=emulated, cn=cn)
     write_json(work / 'delta-port.json', delta)
     out = work / 'signed'
     out.mkdir()
@@ -215,13 +239,19 @@ def image(root, prior, work, rows, *, emulated=False):
     subprocess.run([root / 'erofs-utils-1.8.6/fsck/fsck.erofs', target], check=True)
     final = Image(target)
     verify(tree, final)
-    preserved_ports(final, prior, work, emulated=emulated)
-    permission_overlay.verify_tree(Image(out / 'system_ext.img'), prior / 'permission-overlay')
+    preserved_ports(final, prior, work, emulated=emulated, cn=cn)
+    if cn:
+        apex = json.loads((prior / 'gms-verified.json').read_text())['apex']
+        require(boot.sha(Image(out / 'product.img')[apex['path']].read()) == apex['sha256'],
+                'Full Play services APEX retained')
+        extras = {'gms_receipt_sha256': CN_RECEIPTS['gms-verified.json']}
+    else:
+        permission_overlay.verify_tree(Image(out / 'system_ext.img'), prior / 'permission-overlay')
+        extras = {'unchanged_app_market_sha256': MARKET_SHA, 'bootanimation_sha256': boot.sha(final[boot.PATH].read())}
     pins = {name + '_a': digest(out / (name + '.img')) for name in ('system', 'vbmeta_system')}
     require(all((out / (n[:-2] + '.img')).stat().st_size == rows[n][1] for n in pins), 'Full physical image capacities')
     write_json(work / 'system-verified.json', {'images': pins, 'all_paths_bytes_attributes_verified': True,
-        'verified_framework_jars': jars, 'unchanged_app_market_sha256': MARKET_SHA,
-        'bootanimation_sha256': boot.sha(final[boot.PATH].read()), 'delta': delta, 'nodes': len(final)})
+        'verified_framework_jars': jars, **extras, 'delta': delta, 'nodes': len(final)})
     return pins
 
 
@@ -245,14 +275,15 @@ def kernel_metadata(work, rows, pins, stock_kernel):
             'kernel_release': evidence['kernel']['gki_release'], 'kernel_compatibility_receipt_sha256': digest(receipt)}
 
 
-def release_installer(script, old_manifest, manifest, previous_label, target_label):
+def release_installer(script, old_manifest, manifest, previous_label, target_label, *, cn=False):
     """Bind the installer to the final, padded manifest without moving ZIP entries."""
     checks = rp.installer_checks(script)
     original = hashlib.sha256(old_manifest).hexdigest()
     require(checks['manifest'] == original, 'Base installer manifest SHA-256 mismatch')
     require(len(manifest) == len(old_manifest), 'Fixed manifest reservation')
-    old_temp = b'ishtar-' + previous_label.lower() + b'.'
-    new_temp = b'ishtar-' + target_label.lower() + b'.'
+    prefix = b'ishtar-cn-' if cn else b'ishtar-'
+    old_temp = prefix + previous_label.lower() + b'.'
+    new_temp = prefix + target_label.lower() + b'.'
     script = script.replace(previous_label, target_label).replace(old_temp, new_temp)
     checks['manifest'] = hashlib.sha256(manifest).hexdigest()
     script, count = re.subn(rb'(?m)^check manifest ' + original.encode() + rb'$',
@@ -264,7 +295,7 @@ def release_installer(script, old_manifest, manifest, previous_label, target_lab
     return script
 
 
-def package(source, work, output, rows, pins, label=None, *, stock_kernel=False, emulated=False):
+def package(source, work, output, rows, pins, label=None, *, stock_kernel=False, emulated=False, cn=False):
     check_runtime(work, emulated)
     metadata = kernel_metadata(work, rows, pins, stock_kernel)
     require(not os.path.lexists(output) and not os.path.lexists(output.with_suffix('.zip.sha256')),
@@ -287,7 +318,7 @@ def package(source, work, output, rows, pins, label=None, *, stock_kernel=False,
         expected = {n: (o, s, pins.get(n, h)) for n, (o, s, h) in rows.items()}
         require(rp.read_manifest(manifest) == expected and len(manifest) == len(old_manifest), 'Release manifest and fixed offsets')
         script = release_installer(archive.read(rp.INSTALLER), old_manifest, manifest,
-                                   previous_label, target_label)
+                                   previous_label, target_label, cn=cn)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix='.ishtar-release-') as folder:
         temp = Path(folder) / output.name
         if sys.platform == 'darwin':
@@ -320,7 +351,11 @@ def package(source, work, output, rows, pins, label=None, *, stock_kernel=False,
                     require(info.CRC == other.CRC and info.file_size == other.file_size, 'Retained ZIP payload ' + info.filename)
             require(after.read('manifest') == manifest and after.read(rp.INSTALLER) == script, 'Final installer readback')
             rendered = render(after, manifest, temp.stat().st_size)
-            require(script == rendered.replace(b'V14', target_label).replace(b'ishtar-v14.', b'ishtar-' + target_label.lower() + b'.'),
+            if cn:
+                rendered = rendered.rstrip(b' ').replace(b'Global ishtar', b'CN GMS ishtar')
+            prefix = b'ishtar-cn-' if cn else b'ishtar-'
+            rendered = rendered.replace(b'V14', target_label).replace(b'ishtar-v14.', prefix + target_label.lower() + b'.')
+            require(script == rendered.ljust(rp.RESERVE, b' '),
                     'Installer differs from final archive length, offsets, checksums or verified template')
         pin = digest(temp)
         require(source_pins() == json.loads((work / 'source-sha256.json').read_text()), 'Sources changed before publication')
@@ -328,8 +363,9 @@ def package(source, work, output, rows, pins, label=None, *, stock_kernel=False,
     with output.with_suffix('.zip.sha256').open('x') as stream:
         print(pin, '', output.name, file=stream)
     write_json(work / 'release-verified.json', {'file': str(output), 'sha256': pin, 'size': output.stat().st_size,
-        'region': 'gl', 'label': label, 'base_release_sha256': BASE_SHA, 'changed_images': pins, 'all_fourteen_images_audited': True,
-        'inherited_base_receipts': RECEIPTS, 'new_framework_runtime_probe_performed': not emulated,
+        'region': 'cn' if cn else 'gl', 'label': label, 'base_release_sha256': CN_BASE_SHA if cn else BASE_SHA,
+        'changed_images': pins, 'all_fourteen_images_audited': True,
+        'inherited_base_receipts': CN_RECEIPTS if cn else RECEIPTS, 'new_framework_runtime_probe_performed': not emulated,
         'framework_probe_mode': 'emulator_boot_helper' if emulated else 'ishtar_phone',
         'prior_phone_probe_sha256': INPUTS['tested_framework_probe_sha256'] if emulated else None,
         'runtime_probe_receipt_sha256': digest(work / (probe_emulator.RECEIPT if emulated else 'probe-verified.json')),
@@ -344,20 +380,21 @@ def package(source, work, output, rows, pins, label=None, *, stock_kernel=False,
         **metadata,
         'kernel_boot_and_packet_capture_tested': False,
         'battery_idle_improvement_measured': False,
-        'live_package_test_receipt_sha256': digest(work / 'oppo-removal-tested.json'),
+        'live_package_test_receipt_sha256': None if cn else digest(work / 'oppo-removal-tested.json'),
         'gui_install_tested': False,
-        'cloud_restore': 'Configuration preserved; user confirmed Global V20 restore worked'})
-    print('Global ' + label + ' ready:', output, pin, flush=True)
+        'cloud_restore': 'CN restore configuration preserved' if cn else 'Configuration preserved; user confirmed Global V20 restore worked'})
+    print(('CN GMS ' if cn else 'Global ') + label + ' ready:', output, pin, flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--region', choices=('gl','cn'), default='gl')
     parser.add_argument('--root', type=Path, default=PROJECT / '.ishtar-work')
     parser.add_argument('--label', default=INPUTS['label'], help='Output ZIP/installer label')
-    parser.add_argument('--prior', type=Path, default=PROJECT / INPUTS['base_work'])
-    parser.add_argument('--source', type=Path, default=PROJECT / INPUTS['base_archive'])
-    parser.add_argument('--framework-input', type=Path, default=PROJECT / INPUTS['framework_input'])
-    parser.add_argument('--work', type=Path, default=PROJECT / '.ishtar-work/global-release')
+    parser.add_argument('--prior', type=Path)
+    parser.add_argument('--source', type=Path)
+    parser.add_argument('--framework-input', type=Path)
+    parser.add_argument('--work', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--device-test', type=Path, default=PROJECT / INPUTS['package_test_receipt'])
     kernel = parser.add_mutually_exclusive_group()
@@ -369,6 +406,13 @@ def main():
     runtime.add_argument('--emulator', help='Test the boot callback repair in an isolated API 37 emulator')
     args = parser.parse_args()
     emulated = args.emulator is not None
+    cn = args.region == 'cn'
+    name = CN_NAME if cn else NAME
+    args.prior = args.prior or (args.root / 'v20-cn-release' if cn else PROJECT / INPUTS['base_work'])
+    args.source = args.source or PROJECT / 'patched' / (name + INPUTS['base_label'] + '.zip')
+    args.framework_input = args.framework_input or (args.root / 'cn-v19-final/build' if cn else PROJECT / INPUTS['framework_input'])
+    args.work = args.work or args.root / ('cn-release' if cn else 'global-release')
+    require(not cn or not (emulated or args.stock_kernel), 'CN requires the verified kernel and Xiaomi probes')
     if emulated:
         require(re.fullmatch(r'emulator-[0-9]{4,5}', args.emulator), 'Explicit emulator serial')
     else:
@@ -379,21 +423,25 @@ def main():
     folder = PROJECT / 'patched'
     if args.stock_kernel:
         folder = folder / 'stock-kernel'
-    args.output = args.output or folder / (NAME + args.label + '.zip')
+    args.output = args.output or folder / (name + args.label + '.zip')
     for field in ('root', 'prior', 'source', 'framework_input', 'work', 'output', 'device_test', 'kernel_build'):
         setattr(args, field, getattr(args, field).resolve())
     for path in (args.work, args.output, args.output.with_suffix('.zip.sha256')):
         require(not os.path.lexists(path), 'Refusing overwrite ' + str(path))
-    pins, rows = baseline(args.prior, args.source)
+    pins, rows = baseline(args.prior, args.source, cn=cn)
     if not args.stock_kernel:
         kernel_verify.verify(args.kernel_build)
-    device = json.loads(args.device_test.read_text())
-    require(all(device.get(n) is True for n in ('both_oppo_packages_disabled', 'data_preserved',
-            'regular_install_update_uninstall_passed', 'app_market_and_native_installer_preserved',
-            'google_verifier_preserved')), 'Successful live package lifecycle checks with both OPPO packages disabled')
+    if not cn:
+        device = json.loads(args.device_test.read_text())
+        require(all(device.get(n) is True for n in ('both_oppo_packages_disabled', 'data_preserved',
+                'regular_install_update_uninstall_passed', 'app_market_and_native_installer_preserved',
+                'google_verifier_preserved')), 'Successful live package lifecycle checks with both OPPO packages disabled')
     args.work.mkdir(parents=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(args.device_test, args.work / 'oppo-removal-tested.json')
+    if cn:
+        shutil.copyfile(args.prior / 'gms-verified.json', args.work / 'gms-verified.json')
+    else:
+        shutil.copyfile(args.device_test, args.work / 'oppo-removal-tested.json')
     write_json(args.work / 'source-sha256.json', pins)
     for name in ('remote', 'android-auto', 'photos', 'permission-overlay'):
         (args.work / name).symlink_to((args.prior / name).resolve(), target_is_directory=True)
@@ -408,22 +456,25 @@ def main():
                                         INPUTS['tested_framework_probe_sha256'])
         run_stage('emulator', python + [SRC / 'probe_emulator.py', args.work, args.emulator], args.work, env)
     else:
-        run_stage('framework', python + [SRC / 'framework_native.py', args.framework_input, args.work / 'build', 'gl'],
+        run_stage('framework', python + [SRC / 'framework_native.py', args.framework_input, args.work / 'build', args.region],
                   args.work, env)
         with (args.root / 'phone-probe.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             run_stage('probe', ['sh', SRC / 'probe.sh', args.work, args.serial], args.work, env)
     check_runtime(args.work, emulated)
-    images = image(args.root, args.prior, args.work, rows, emulated=emulated)
+    images = image(args.root, args.prior, args.work, rows, emulated=emulated, cn=cn)
+    if cn:
+        for part in set(TARGETS) - {'system', 'product', 'system_ext', 'boot', 'vbmeta', 'vbmeta_system'}:
+            (args.work / 'signed' / (part+'.img')).symlink_to(args.prior / 'signed' / (part+'.img'))
     if not args.stock_kernel:
-        images.update(kernel_port.build(args.root, args.source, args.work, rows, args.kernel_build))
+        images.update(kernel_port.build(args.root, args.source, args.work, rows, args.kernel_build, cn=cn))
         receipt = json.loads((args.work / 'system-verified.json').read_text())
         receipt['images'] = images
         receipt['kernel_receipt_sha256'] = digest(args.work / 'kernel/verified.json')
         write_json(args.work / 'system-verified.json', receipt)
     require(source_pins() == pins, 'Sources unchanged during release image build')
     package(args.source, args.work, args.output, rows, images, args.label,
-            stock_kernel=args.stock_kernel, emulated=emulated)
+            stock_kernel=args.stock_kernel, emulated=emulated, cn=cn)
     require(source_pins() == pins, 'Sources unchanged during release packaging')
 
 

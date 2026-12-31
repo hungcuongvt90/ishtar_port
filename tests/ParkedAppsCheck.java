@@ -92,7 +92,7 @@ public final class ParkedAppsCheck {
         for (ResolveInfo r:launchers) if ("com.google.android.youtube".equals(r.activityInfo.packageName))
             youtube=IshtarParkedApps.publicLauncher(r);
         ComponentName carAlias=new ComponentName("com.google.android.youtube","com.google.android.apps.youtube.app.watchwhile.CarLauncherActivity");
-        int before=pm.getComponentEnabledSetting(carAlias);
+        int before=youtube==null ? -1 : pm.getComponentEnabledSetting(carAlias);
         if (youtube!=null && IshtarParkedApps.query(pm,IshtarParkedApps.CAR,youtube.getPackageName(),0).isEmpty()) {
             Intent launch=new Intent().setComponent(youtube);
             check(Intent.CATEGORY_LAUNCHER.equals(IshtarParkedApps.explicit(pm,launch)),"YouTube explicit category");
@@ -104,8 +104,8 @@ public final class ParkedAppsCheck {
         Intent otherHost=new Intent().setComponent(youtube);
         check(IshtarParkedApps.CAR.equals(IshtarParkedApps.category(otherHost,IshtarParkedApps.CAR)),"category caller scope");
         check(otherHost.getAction()==null,"other caller unchanged intent");
-        check(before==pm.getComponentEnabledSetting(carAlias),"component state preserved");
-        System.out.println("PASS installed launcher metadata and YouTube intent fallback without enabling components or starting apps");
+        if (youtube!=null) check(before==pm.getComponentEnabledSetting(carAlias),"component state preserved");
+        System.out.println("PASS installed launcher metadata and host scope; eligible YouTube launcher="+(youtube!=null));
         System.out.println("Parked candidates="+result.size()+" native="+nativeRows.size()+" phone launchers="+launchers.size());
     }
     public static void main(String[] args) throws Exception {

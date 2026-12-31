@@ -75,6 +75,18 @@ class ReleasePackageTests(TestCase):
         self.assertEqual(receipt['removed_without_reference'], [])
         self.assertTrue(all(result[p].metadata() == tree[p].metadata() for p in receipt['modified']))
 
+    def test_cn_updates_only_framework_and_preserves_native_package_tree(self):
+        tree, _, packages = self.fixture()
+        path = '/system/framework/services.jar'
+        result, delta, receipt = package.compose(tree, {path: b'CN service'}, cn=True)
+        self.assertEqual(receipt['modified'], [path])
+        self.assertFalse(receipt['disabled_packages'])
+        self.assertEqual(result[path].read(), b'CN service')
+        for original in tree.keys() - {path, path + '.fsv_meta'}:
+            self.assertIs(result[original], tree[original])
+        self.assertIs(result[path + '.fsv_meta.ishtar-reference'], tree[path + '.fsv_meta'])
+        self.assertIn('/system/framework/.wh.services.jar.fsv_meta', delta)
+
     def test_unrecognized_apk_aborts_without_mutating_source_tree(self):
         tree, animation, packages = self.fixture()
         before = dict(tree)

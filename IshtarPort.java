@@ -371,6 +371,40 @@ import java.security.MessageDigest;
 
 /** Process local device identity and a narrowly scoped CN Cloud cache migration. */
 public final class IshtarAppFixes {
+    // Xiaomi reports MiuiFaceConstants in the vendor field. Return Android
+    // acquired codes; the existing enrollment bridge adds the AIDL offset.
+    public static int enrollHelp(int code) {
+        switch (code) {
+            case 4: return 1;   // poor quality
+            case 31: return 2;  // too bright
+            case 30: return 3;  // too dark
+            case 7: return 4;   // too close
+            case 6: return 5;   // too far
+            case 9: return 6;   // too high
+            case 11: return 7;  // too low
+            case 10: return 8;  // too right
+            case 8: return 9;   // too left
+            case 5: return 11;  // not detected
+            case 12: return 14; // comparison failed
+            default: return 0;  // no directional hint for other vendor events
+        }
+    }
+
+    // The owner can opt in per app or for all normal application windows.
+    // Leave policy, separate protected surfaces and system windows alone.
+    public static void screenshotOption(android.view.Window window, android.view.WindowManager.LayoutParams attrs) {
+        if (attrs==null || (attrs.flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)==0
+                || attrs.type<1 || attrs.type>99) return;
+        try {
+            Context context=window.getContext();
+            String selected=android.provider.Settings.Secure.getString(context.getContentResolver(),"ishtar_screenshots");
+            applyScreenshotOption(attrs,context.getPackageName(),selected);
+        } catch (RuntimeException | LinkageError unavailable) { /* retain the requested flags */ }
+    }
+    static void applyScreenshotOption(android.view.WindowManager.LayoutParams attrs,String pkg,String selected) {
+        if ("*".equals(selected) || (selected!=null && selected.equals(pkg)))
+            attrs.flags &= ~android.view.WindowManager.LayoutParams.FLAG_SECURE;
+    }
     static final String PHOTOS="com.google.android.apps.photos";
     static final String CLOUD="com.heytap.cloud";
     static final String ROUTER="SP_AROUTER_CACHE";
@@ -2881,6 +2915,10 @@ public final class IshtarParkedApps {
         units.put("IshtarPhoneApps.java", """
 package android.app;
 
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.SurfaceView;
+import android.widget.FrameLayout;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -2917,6 +2955,8 @@ final class IshtarPhoneApps implements Runnable, ViewTreeObserver.OnGlobalLayout
         if ("com.android.settings".equals(a.getPackageName())) {
             try {
                 View root=a.getWindow().getDecorView();
+                if ("com.oplus.settings.feature.face.FaceEnrollNewActivity".equals(a.getClass().getName()))
+                    FacePreview.attach(a,root);
                 FindEntry hook=new FindEntry(a,root);
                 root.getViewTreeObserver().addOnGlobalLayoutListener(hook);
                 hook.onGlobalLayout();
@@ -2930,6 +2970,74 @@ final class IshtarPhoneApps implements Runnable, ViewTreeObserver.OnGlobalLayout
             hook.root.getViewTreeObserver().addOnGlobalLayoutListener(hook);
             hook.onGlobalLayout();
         } catch (Exception | LinkageError e) { unavailable(e); }
+    }
+    // Both Settings donors create a new SurfaceView inside the same square
+    // FrameLayout on retry. Only change the child; leave the HAL buffer alone.
+    static final class FacePreview implements ViewTreeObserver.OnGlobalLayoutListener {
+        final Activity owner;
+        final FrameLayout preview;
+        final View mask,progress,failed;
+        final GradientDrawable guide=new GradientDrawable();
+        SurfaceView current;
+        boolean showing;
+        private static View part(Activity a,String name) {
+            int id=a.getResources().getIdentifier(name,"id",a.getPackageName());
+            return id==0?null:a.findViewById(id);
+        }
+        static void attach(Activity a,View root) {
+            View box=part(a,"camera_preview_layout"),mask=part(a,"preview_mask_view");
+            View progress=part(a,"enrolling_progress_circle"),failed=part(a,"enroll_failed_tip");
+            if (!(box instanceof FrameLayout) || mask==null || progress==null || failed==null ||
+                    !"com.oplus.settings.feature.face.MaskTranslationView".equals(mask.getClass().getName())) return;
+            FacePreview hook=new FacePreview(a,(FrameLayout)box,mask,progress,failed);
+            root.getViewTreeObserver().addOnGlobalLayoutListener(hook);
+        }
+        FacePreview(Activity a,FrameLayout preview,View mask,View progress,View failed) {
+            this.owner=a;this.preview=preview;this.mask=mask;this.progress=progress;this.failed=failed;
+            guide.setShape(GradientDrawable.OVAL);
+            guide.setColor(0);
+            guide.setStroke(Math.max(2,Math.round(3*mask.getResources().getDisplayMetrics().density)),0xff39c986);
+        }
+        private void visible(boolean enable) {
+            if (enable==showing) return;
+            if (enable) mask.getOverlay().add(guide); else mask.getOverlay().remove(guide);
+            showing=enable;
+        }
+        public void onGlobalLayout() {
+            if (owner.isFinishing() || owner.isDestroyed()) {
+                visible(false);
+                ViewTreeObserver observer=owner.getWindow().getDecorView().getViewTreeObserver();
+                if (observer.isAlive()) observer.removeOnGlobalLayoutListener(this);
+                return;
+            }
+            update(preview.isShown() && mask.isShown());
+        }
+        void update(boolean active) {
+            int side=preview.getWidth();
+            View child=preview.getChildCount()==1?preview.getChildAt(0):null;
+            if (!active || side<=0 || preview.getHeight()!=side || mask.getWidth()!=side || mask.getHeight()!=side
+                    || !(child instanceof SurfaceView) || !(child.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
+                visible(false);current=null;return;
+            }
+            SurfaceView camera=(SurfaceView)child;
+            FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)camera.getLayoutParams();
+            // The measured ishtar stream is portrait 720 x 960. Center-crop
+            // equally top and bottom. The parent clips the square surface hole.
+            int height=Math.round(side*4f/3f);
+            if (lp.width!=side || lp.height!=height || lp.gravity!=Gravity.CENTER) {
+                lp.width=side;lp.height=height;lp.gravity=Gravity.CENTER;
+                camera.setLayoutParams(lp);
+            }
+            boolean align=progress.getVisibility()!=View.VISIBLE && failed.getVisibility()!=View.VISIBLE;
+            if (align && (camera!=current || !showing)) {
+                try { mask.getClass().getMethod("animatePreviewRectToRound").invoke(mask); }
+                catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { /* guide still works */ }
+            }
+            current=camera;
+            int inset=Math.max(1,side/80);
+            guide.setBounds(inset,inset,side-inset,side-inset);
+            visible(align);
+        }
     }
     static boolean hideFindScreen(Object screen) throws ReflectiveOperationException {
         if (screen==null) return false;
@@ -4117,11 +4225,15 @@ public final class AppHooks {
         String thread="Landroid/app/ActivityThread;",data="Landroid/app/ActivityThread$AppBindData;";
         String pm="Landroid/app/ApplicationPackageManager;",instrumentation="Landroid/app/Instrumentation;";
         String props="Landroid/os/SystemProperties;",resources="Landroid/content/res/Resources;";
+        String handler="Lcom/android/server/biometrics/sensors/face/aidl/AidlResponseHandler;";
+        String window="Landroid/view/Window;",attrs="Landroid/view/WindowManager$LayoutParams;";
         Set<String> wanted=mode.equals("photos") ? Set.of(
             thread+"->handleBindApplication("+data+")V",
             instrumentation+"->newApplication(Ljava/lang/ClassLoader;"+STRING+CONTEXT+")"+APP,
             pm+"->hasSystemFeature("+STRING+")Z",pm+"->hasSystemFeature("+STRING+"I)Z")
             : mode.equals("labels") ? Set.of(resources+"->getString(I[Ljava/lang/Object;)"+STRING)
+            : mode.equals("face") ? Set.of(handler+"->handleIshtarEnrollFrame(Landroid/hardware/biometrics/face/EnrollmentFrame;)Z")
+            : mode.equals("window") ? Set.of(window+"->dispatchWindowAttributesChanged("+attrs+")V")
             : Set.of(props+"->get("+STRING+")"+STRING,props+"->get("+STRING+STRING+")"+STRING);
         var originals=IshtarDex.find(src,wanted);
         require(originals.size()==wanted.size(),"Complete local application hook targets");
@@ -4129,7 +4241,27 @@ public final class AppHooks {
         for (var entry:originals.entrySet()) {
             Method method=entry.getValue();var b=new MutableMethodImplementation(method.getImplementation());
             var code=b.getInstructions();String owner=method.getDefiningClass();
-            if (owner.equals(thread)) {
+            if (owner.equals(handler)) {
+                String frame="Landroid/hardware/biometrics/face/BaseFrame;";
+                require(b.getRegisterCount()==13 && code.size()==76 && b.getTryBlocks().isEmpty()
+                    && ref(code.get(10),frame+"->vendorCode:I") && ((TwoRegisterInstruction)code.get(10)).getRegisterA()==2
+                    && ref(code.get(33),handler+"->onEnrollmentProgress(II)V") && code.get(34).getOpcode()==RETURN
+                    && code.get(35).getOpcode()==CONST_16 && ref(code.get(48),handler+"->sIshtarHelpCount:I")
+                    && code.get(70).getOpcode()==ADD_INT_LIT8 && ref(code.get(72),frame+"->acquiredInfo:B")
+                    && code.get(75).getOpcode()==RETURN && ((OneRegisterInstruction)code.get(75)).getRegisterA()==10,
+                    "Ishtar vendor enrollment hint path");
+                // Keep the original branch target, reset, KEEP, help budget,
+                // timing and progress paths; replace only the old code filter.
+                b.replaceInstruction(35,IshtarHooks.call(INVOKE_STATIC,FIX,"enrollHelp",List.of("I"),"I",2));
+                b.replaceInstruction(36,new BuilderInstruction11x(MOVE_RESULT,2));
+                b.replaceInstruction(37,new BuilderInstruction21t(IF_EQZ,2,b.newLabelForIndex(75)));
+                for (int i=47;i>=38;i--) b.removeInstruction(i);
+            } else if (owner.equals(window)) {
+                require(b.getRegisterCount()==3 && code.size()==5 && b.getTryBlocks().isEmpty()
+                    && ref(code.get(3),"Landroid/view/Window$Callback;->onWindowAttributesChanged("+attrs+")V"),
+                    "Application window attribute dispatch");
+                b.addInstruction(0,IshtarHooks.call(INVOKE_STATIC,FIX,"screenshotOption",List.of(window,attrs),"V",1,2));
+            } else if (owner.equals(thread)) {
                 require(b.getRegisterCount()==32 && code.get(0).getOpcode()==MOVE_OBJECT_FROM16
                     && code.get(1).getOpcode()==MOVE_OBJECT_FROM16
                     && ((TwoRegisterInstruction)code.get(1)).getRegisterA()==9
@@ -4183,7 +4315,7 @@ public final class AppHooks {
         System.out.println("Verified "+wanted.size()+" local hooks, inverse comparison and all original ordering: "+mode);
     }
     public static void main(String[] args) throws Exception {
-        if (args.length==3 && (args[0].equals("photos") || args[0].equals("properties") || args[0].equals("labels"))) {
+        if (args.length==3 && Set.of("photos","properties","labels","face","window").contains(args[0])) {
             local(args[0],args[1],args[2]);return;
         }
         DexFile src=DexFileFactory.loadDexFile(new File(args[0]),null);

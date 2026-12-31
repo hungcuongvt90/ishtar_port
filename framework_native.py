@@ -69,7 +69,7 @@ def repair_runtime(previous, out, probe_sha256):
     cp = classpath()
     run('javac', '-cp', cp, '-d', out, source_path('IshtarHookAudit.java', out))
     java = ['java', '-XX:TieredStopAtLevel=1', '-Xmx2200m', '-cp', str(out) + os.pathsep + cp]
-    audit(out, 'gl', expected, pins, java)
+    audit(out, 'gl', expected, pins, java, runtime_only=True)
 
 
 def build(base, out, region):
@@ -115,15 +115,18 @@ def build(base, out, region):
     with zipfile.ZipFile(base / 'framework.jar') as archive:
         activity = patch('photos', archive.read('classes.dex'), 'AppHooks', 'photos', '@in', '@out', flags=True)
         properties = patch('cloud-properties', archive.read('classes3.dex'), 'AppHooks', 'properties', '@in', '@out', flags=True)
+        window = patch('window-option', archive.read('classes4.dex'), 'AppHooks', 'window', '@in', '@out', flags=True)
     activity = patch('charging-label', activity, 'AppHooks', 'labels', '@in', '@out', flags=True)
     write_jar(raw['framework'], out / 'framework.jar', {'classes.dex': activity, 'classes3.dex': properties,
-        'classes7.dex': (out / 'display/boot/classes.dex').read_bytes(), 'classes8.dex': (app / 'boot/classes.dex').read_bytes()})
+        'classes4.dex': window, 'classes7.dex': (out / 'display/boot/classes.dex').read_bytes(),
+        'classes8.dex': (app / 'boot/classes.dex').read_bytes()})
     with zipfile.ZipFile(base / 'services.jar') as archive:
+        face = patch('face-help', archive.read('classes.dex'), 'AppHooks', 'face', '@in', '@out')
         panel = patch('panel-helpers', archive.read('classes2.dex'), 'PanelHooks', 'helpers', '@in', out / 'display/system/classes.dex', '@out')
         native = patch('haptic-native', archive.read('classes3.dex'), 'HapticHooks', 'services', '@in', '@out')
     panel = patch('panel-gamut', panel, 'PanelHooks', 'gamut', '@in', '@out')
     panel = patch('touch-helpers', panel, 'TouchHooks', 'helpers', '@in', touch / 'dex/classes.dex', '@out')
-    write_jar(raw['services'], out / 'services.jar', {'classes2.dex': panel, 'classes3.dex': native})
+    write_jar(raw['services'], out / 'services.jar', {'classes.dex': face, 'classes2.dex': panel, 'classes3.dex': native})
     with zipfile.ZipFile(base / 'oplus-services.jar') as archive:
         feature = patch('panel-refresh', archive.read('classes.dex'), 'PanelHooks', 'refresh', '@in', '@out')
         feedback = patch('haptic-oem', archive.read('classes2.dex'), 'HapticHooks', 'feedback', '@in', '@out')
@@ -135,7 +138,7 @@ def build(base, out, region):
     audit(out, region, expected, pins, java)
 
 
-def audit(out, region, expected, pins, java):
+def audit(out, region, expected, pins, java, *, runtime_only=False):
     report = subprocess.check_output([*java, 'IshtarHookAudit', *[str(out / (n + '.jar')) for n in expected]], text=True)
     require(report.splitlines()[-1].startswith('PASS|'), 'Complete helper graph')
     required = ('IshtarAppFixes;->beforeBind', 'IshtarAppFixes;->photoFeature', 'IshtarAppFixes;->cloudProperty',
@@ -147,6 +150,9 @@ def audit(out, region, expected, pins, java):
                 'IshtarCharger;->attach', 'IshtarCharger;->getConfig', 'IshtarCharger;->online', 'IshtarCharger;->label',
                 'IshtarTethering;->attach',
                 'IshtarAutoUnlock;->attach', 'IshtarAutoUnlock;->downgradeCategory')
+    if not runtime_only:
+        required += ('IshtarAppFixes;->enrollHelp', 'IshtarAppFixes;->screenshotOption',
+                     'IshtarPhoneApps$FacePreview;->attach')
     require(all(v in report for v in required), 'Existing ports, display and native haptic hooks present')
     (out / 'hooks.tsv').write_text(report)
     (out / 'verified.json').write_text(json.dumps({n: digest(out / (n + '.jar')) for n in expected}, sort_keys=True, indent=2) + '\n')

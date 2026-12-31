@@ -12,6 +12,7 @@ from update import digest
 import kernel_verify
 
 SRC = Path(__file__).resolve().parent
+CN_BOOT_SHA = '29d2a19ed842ae86848ac17cea0038dc352ddf656e860bd015e832b719b6b5d0'
 
 
 def boot_payload(original, kernel):
@@ -77,7 +78,7 @@ def verify_packed(archive, work, metadata):
     require(boot == boot_payload(original, kernel), 'Packaged boot header, page padding or legacy trailer changed')
 
 
-def build(root, source, work, rows, kernel_build):
+def build(root, source, work, rows, kernel_build, *, cn=False):
     report = kernel_verify.verify(kernel_build)
     pins = json.loads((SRC / 'kernel/inputs.json').read_text())
     evidence = work / 'kernel'
@@ -87,8 +88,9 @@ def build(root, source, work, rows, kernel_build):
     with zipfile.ZipFile(source) as archive:
         original.write_bytes(archive.read('images/boot_a.img'))
         previous_meta.write_bytes(archive.read('images/vbmeta_a.img'))
-    require(digest(original) == rows['boot_a'][2] == pins['global_boot_sha256'], 'Pinned Global boot baseline')
-    require(digest(previous_meta) == rows['vbmeta_a'][2], 'Pinned Global root vbmeta')
+    require(digest(original) == rows['boot_a'][2] == (CN_BOOT_SHA if cn else pins['global_boot_sha256']),
+            'Pinned regional boot baseline')
+    require(digest(previous_meta) == rows['vbmeta_a'][2], 'Pinned regional root vbmeta')
     run, _ = avbtool(root)
     spec = importlib.util.spec_from_file_location('ishtar_kernel_avb', root / 'avbtool.py')
     avb = importlib.util.module_from_spec(spec)
@@ -164,6 +166,13 @@ def build(root, source, work, rows, kernel_build):
     development_public = evidence / 'development.avbpubkey'
     run('extract_public_key', '--key', key, '--output', development_public)
     require(public(h, blob) == development_public.read_bytes(), 'Existing local development signing key')
+    if cn:
+        chains = {d.partition_name: d for d in new_top if isinstance(d, avb.AvbChainPartitionDescriptor)}
+        require(set(chains) == {'recovery', 'vbmeta_system'} and new_header.flags == 0, 'CN root chains')
+        args = []
+        for name, chain in chains.items():
+            args.extend(['--expected_chain_partition', f'{name}:{chain.rollback_index_location}:{development_public}'])
+        run('verify_image', '--image', meta, '--key', key, '--follow_chain_partitions', *args)
     changed = {'boot_a': digest(target), 'vbmeta_a': digest(meta)}
     receipt = {'kernel': report, 'images': changed, 'original_boot_sha256': digest(original),
                'original_vbmeta_sha256': digest(previous_meta), 'all_unrelated_avb_descriptors_retained': True,

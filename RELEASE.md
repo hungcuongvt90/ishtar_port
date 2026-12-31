@@ -1,4 +1,19 @@
-# Global recovery release
+# Global and CN full GMS recovery builds
+
+From the directory containing this repo, supply the matching verified regional base and a fresh work directory:
+
+~~~sh
+sh ishtar-port/build.sh --release --region cn --label V24 --serial DEVICE_SERIAL \
+  --source .ishtar-work/reconstructed-base/*_CN_GMS_*_SKYWARD_V20.zip \
+  --kernel-build .ishtar-work/tethering/repository-ci/verified-52874246742 \
+  --work .ishtar-work/cn-face-release
+~~~
+
+For Global use `--region gl`, the `*_EX01_*_SKYWARD_V20.zip` source and a different work directory. CN keeps its own product, Settings, recovery and AVB chains. Both builds center the Xiaomi portrait feed inside the round ColorOS mask and translate enrollment help before the native progress animation. Device probes use unshown views and synthetic events; test real camera enrollment after flashing.
+
+Screenshots of secure app windows are off by default. To opt in on the new ROM, use `adb shell settings --user current put secure ishtar_screenshots com.android.settings` for Settings, or `adb shell 'settings --user current put secure ishtar_screenshots "*"'` for all normal app windows. Restore the default with `adb shell settings --user current delete secure ishtar_screenshots`. Close and reopen the affected apps after each change. This affects window visibility to recording and mirroring too; device policy and separately protected surfaces still apply.
+
+## Previous Global recovery release
 
 ZIP label: **V23**. Production source names remain versionless.
 
@@ -11,11 +26,11 @@ On the V22 Xiaomi, both hotspot (wlan2) and USB RNDIS (rndis0) reported Tethered
 The full Global ZIP installs the kernel and framework together. The separate AnyKernel3 ZIP is an optional kernel-only test for an unmodified V22 boot and root vbmeta on the active Skyward slot. It cannot fix the V22 framework by itself. Do not install it on top of V23. Both commands require the verified CI import described in [the kernel notes](kernel/README.md).
 
 ```sh
-python3 -B ishtar-port/anykernel.py --source .ishtar-work/reconstructed-base/*_SKYWARD_V20.zip \
+python3 -B ishtar-port/anykernel.py --source .ishtar-work/reconstructed-base/*_EX01_*_SKYWARD_V20.zip \
   --kernel-build .ishtar-work/tethering/repository-ci/verified-52874246742 \
   --work .ishtar-work/anykernel-release --output patched/AnyKernel3_ishtar_V23.zip
 sh ishtar-port/build.sh --release --label V23 --serial DEVICE_SERIAL \
-  --source .ishtar-work/reconstructed-base/*_SKYWARD_V20.zip \
+  --source .ishtar-work/reconstructed-base/*_EX01_*_SKYWARD_V20.zip \
   --kernel-build .ishtar-work/tethering/repository-ci/verified-52874246742 \
   --work .ishtar-work/global-tether-release
 ```

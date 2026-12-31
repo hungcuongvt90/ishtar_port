@@ -39,7 +39,32 @@ public final class NativeHardwareCheck {
             if(response==0)state=value;return response;
         }
     }
+    static void faceHints()throws Exception {
+        Class<?> handler=Class.forName("com.android.server.biometrics.sensors.face.aidl.AidlResponseHandler");
+        Class<?> frame=Class.forName("android.hardware.biometrics.face.EnrollmentFrame");
+        Class<?> data=Class.forName("android.hardware.biometrics.face.BaseFrame");
+        Object target=handler.getConstructors()[0].newInstance(null,null,0,0,null,null,null,null,null);
+        Method convert=handler.getDeclaredMethod("handleIshtarEnrollFrame",frame);convert.setAccessible(true);
+        Object input=frame.getConstructor().newInstance(),base=data.getConstructor().newInstance();
+        frame.getField("data").set(input,base);
+        Field acquired=data.getField("acquiredInfo"),vendor=data.getField("vendorCode");
+        int[][] hints={{9,6},{11,7},{8,9},{10,8},{6,5},{7,4},{30,3},{31,2},{4,1},{5,11}};
+        for(int[] pair:hints) {
+            acquired.setByte(base,(byte)23);vendor.setInt(base,1001);
+            check(Boolean.TRUE.equals(convert.invoke(target,input)),"camera opened");
+            vendor.setInt(base,pair[0]);check(Boolean.FALSE.equals(convert.invoke(target,input)),"deliver hint");
+            check(acquired.getByte(base)==pair[1]+1 && vendor.getInt(base)==0,"translated acquisition "+pair[0]);
+            acquired.setByte(base,(byte)23);vendor.setInt(base,pair[0]);
+            check(Boolean.TRUE.equals(convert.invoke(target,input)),"debounce repeated frame");
+        }
+        acquired.setByte(base,(byte)6);vendor.setInt(base,9);
+        check(Boolean.FALSE.equals(convert.invoke(target,input)) && acquired.getByte(base)==6 && vendor.getInt(base)==9,
+              "retain non-vendor frame");
+        System.out.println("PASS Xiaomi enrollment directions, distance, light, debounce and non-vendor frames");
+    }
     public static void main(String[] args)throws Exception{
+        // probe.sh supplies the framework directory; host-only mocks have no services.jar.
+        if (args.length>0) faceHints();
         IshtarTouch.Backend oldTouch=IshtarTouch.backend;IshtarTouch.Guard oldGuard=IshtarTouch.guard;
         IshtarReverse.Backend oldReverse=IshtarReverse.backend;
         IshtarReverse.LimitBackend oldLimit=IshtarReverse.limitBackend;int oldVotes=IshtarReverse.pauseVotes;

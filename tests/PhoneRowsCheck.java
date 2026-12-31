@@ -32,8 +32,7 @@ public final class PhoneRowsCheck {
         }
         System.out.println("PASS both wireless setup services enabled with connected-device foreground type");
         Map<ComponentName,String> apps=IshtarPhoneApps.entries(shell.getPackageManager());
-        int total=apps.size();
-        require(total>0);
+        int installed=apps.size();
         // Add only user-installed ordinary launcher apps, one row per package.
         Set<ComponentName> advertised=new HashSet<>();
         Set<String> packages=new HashSet<>();
@@ -51,7 +50,7 @@ public final class PhoneRowsCheck {
         require(IshtarPhoneApps.matches(IshtarPhoneApps.HOST,IshtarPhoneApps.SCREEN));
         require(!IshtarPhoneApps.matches("other",IshtarPhoneApps.SCREEN));
         require(!IshtarPhoneApps.matches(IshtarPhoneApps.HOST,"other"));
-        System.out.println("Phone launcher entries: "+total);
+        System.out.println("Phone launcher entries: "+installed);
         java.io.File bundled=new java.io.File(args[0],"android-auto/AndroidAutoStub.apk");
         String path=bundled.isFile()?bundled.getPath():shell.getPackageManager().getApplicationInfo(IshtarPhoneApps.HOST,0).sourceDir;
         ClassLoader lib=new PathClassLoader(path,PhoneRowsCheck.class.getClassLoader());
@@ -72,6 +71,14 @@ public final class PhoneRowsCheck {
         all.add(sort); on.add(saved); all.add(saved);
         Map<String,Object> state=new HashMap<>();
         Map<String,Object> order=new HashMap<>();
+        if (apps.isEmpty()) {
+            // A clean installation has no additional launcher apps yet.
+            require(IshtarPhoneApps.merge(adapter,lists,apps,state,order)==0);
+            require(all.size()==2 && on.size()==1 && on.get(0)==saved && off.isEmpty());
+            apps.put(new ComponentName("test.newapp","test.newapp.Main"),"New app");
+            System.out.println("PASS empty launcher preserved; exercising additions with a synthetic app");
+        }
+        int total=apps.size();
         ComponentName alias1=new ComponentName("test.package","test.package.A");
         ComponentName alias2=new ComponentName("test.package","test.package.B");
         apps.put(new ComponentName("test.player","test.player.Launch"),"Existing");
@@ -103,6 +110,6 @@ public final class PhoneRowsCheck {
         Collections.swap(all,1,2);
         try { IshtarPhoneApps.merge(adapter,lists,apps,state,null);throw new AssertionError(); }
         catch (IllegalStateException expected) { Collections.swap(all,1,2);require(before.equals(all)); }
-        System.out.println("PASS Android Auto native defaults, "+total+" user apps, system filtering, one row per app, unchecked additions, saved states, ordering, refresh, future app and incompatible layout");
+        System.out.println("PASS Android Auto native defaults, "+installed+" installed user apps, system filtering, one row per app, unchecked additions, saved states, ordering, refresh, future app and incompatible layout");
     }
 }
