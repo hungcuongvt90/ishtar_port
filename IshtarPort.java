@@ -2583,6 +2583,10 @@ public final class IshtarPanel {
     private static final int NATURAL = 303;
     private static final int VIVID = 307;
     private static final int MANAGED = 0;
+    // ishtar QDCM: hal_srgb/hal_dcip3, smart_MC and hal_native.
+    private static final int CALIBRATED = 257, SMART = 258, NATIVE = 256;
+    private static final int OPLUS_WCG = 23111;
+    private static volatile int routedWcg;
     // Separate from Night Display (100), automatic white balance (125),
     // accessibility (150-300) and Oplus eye comfort / RGB (400).
     private static final int PANEL_LEVEL = 124;
@@ -2592,51 +2596,78 @@ public final class IshtarPanel {
     private IshtarPanel() {}
 
     static int androidMode(int mode) {
-        // Xiaomi exposes COLORIMETRIC for sRGB/P3, but no ENHANCE intent.
-        // Keep all three profiles managed and implement vividness in our matrix.
+        // Keep Android's managed color calculations (Night Display, RBC).
+        // Select the panel's actual render intent only at the manager boundary.
         return mode == VIVID || mode == STANDARD || mode == NATURAL ? MANAGED : mode;
     }
     static int composition(int mode, int original) {
         return mode == STANDARD ? 7 : mode == NATURAL || mode == VIVID ? 9 : original;
+    }
+    static int intent(int profile, int original) {
+        return profile == STANDARD ? CALIBRATED : profile == NATURAL ? SMART : profile == VIVID ? NATIVE : original;
     }
     public static boolean setColorMode(DisplayTransformManager manager, int mode,
             float[] night, float[] dim, int originalComposition) {
         Integer selected=PROFILE.get();
         try {
             int nativeComposition=selected==null ? originalComposition : composition(selected,originalComposition);
-            return manager.setColorMode(mode,night,dim,nativeComposition);
+            int renderIntent=selected==null ? mode : intent(selected,mode);
+            return manager.setColorMode(renderIntent,night,dim,nativeComposition);
         } finally { PROFILE.remove(); }
     }
     public static void afterColorMode(Context context, int oplusMode) {
-        handleColorMode(context,oplusMode);
+        handleColorMode(context,oplusMode,null);
+    }
+    // ColorOS can enable its proprietary render-intent table before the
+    // display manager is registered. Let Xiaomi handle the gamut instead.
+    // Use the donor's own Binder and parcel writer, including at startup.
+    private static boolean routeWcg(Object feature,int selection) {
+        if (feature==null) return false;
+        if (selection<10 || selection>12) { routedWcg=0; return false; }
+        try {
+            Method send=feature.getClass().getDeclaredMethod("transactSurfaceFlinger",int.class,int[].class);
+            send.setAccessible(true);
+            send.invoke(feature,OPLUS_WCG,new int[]{selection-10,0,0});
+            routedWcg=selection;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            Log.w("IshtarPanel","Panel gamut routing unavailable",failure);
+        }
+        // Never fall through to the unsupported OPPO table for these modes.
+        return true;
     }
     public static boolean handleWcg(Object feature) {
         if (feature==null) return false;
         try {
-            java.lang.reflect.Field context=feature.getClass().getDeclaredField("mContext");
             java.lang.reflect.Field mode=feature.getClass().getDeclaredField("mCurrentColorMode");
-            context.setAccessible(true);mode.setAccessible(true);
-            return handleColorMode((Context)context.get(feature),mode.getInt(feature));
+            mode.setAccessible(true);
+            int selection=mode.getInt(feature);
+            // Temperature animations can notify us on every frame.
+            if (selection>=10 && selection<=12 && routedWcg==selection) return true;
+            return routeWcg(feature,selection);
         } catch (ReflectiveOperationException | RuntimeException failure) { return false; }
     }
-    public static boolean handleColorMode(Context context, int oplusMode) {
+    public static boolean handleColorMode(Context context, int oplusMode, Object feature) {
         int mode=oplusMode==10 ? STANDARD : oplusMode==11 ? NATURAL : oplusMode==12 ? VIVID : -1;
         if (mode<0 || context==null) return false;
+        routeWcg(feature,oplusMode);
         try {
             Class<?> local=Class.forName("com.android.server.LocalServices");
             DisplayTransformManager manager=(DisplayTransformManager)local.getMethod("getService",Class.class)
                     .invoke(null,DisplayTransformManager.class);
-            if (manager==null) return false;
+            // The donor has already published the mode. ColorDisplayService
+            // will read that value during setup if this is an early callback.
+            if (manager==null) return true;
             Method read=DisplayTransformManager.class.getMethod("getColorMatrix",int.class);
             float[] night=(float[])read.invoke(manager,100),dim=(float[])read.invoke(manager,250);
             int nativeMode=configure(context,manager,mode);
-            setColorMode(manager,nativeMode,night,dim,-1);
-            Log.i("IshtarPanel","Applied profile "+mode+" on Xiaomi gamut "+composition(mode,-1));
+            if (!setColorMode(manager,nativeMode,night,dim,-1))
+                Log.w("IshtarPanel","Display manager rejected profile "+mode);
+            else Log.i("IshtarPanel","Requested profile "+mode+" on gamut "+composition(mode,-1)+" intent "+intent(mode,-1));
             return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             PROFILE.remove();
             Log.w("IshtarPanel","Native color mode unavailable ("+failure.getClass().getSimpleName()+")");
-            return false;
+            return true; // Leave the published mode to the system observer.
         }
     }
 
@@ -2658,11 +2689,14 @@ public final class IshtarPanel {
     }
 
     static float[] matrix(int mode, String rgb) {
-        // The three WCG 2.0 profiles run on the managed sRGB / P3 path.
-        // Saturate around luminance before applying the panel gains. Equal
-        // R/G/B inputs keep the same corrected white in every profile.
-        float saturation = mode == VIVID ? 1.10f : mode == NATURAL ? 1.04f : 1f;
-        float[] gain = gains(rgb);
+        // Use the saved calibration as Natural. Apply small relative trims
+        // *after* validation so even an 800 channel remains a valid baseline.
+        // The donor cannot identify this panel and uses one CCT for all modes.
+        float saturation = mode == VIVID ? 1.16f : mode == STANDARD ? .92f : 1f;
+        float[] gain = gains(rgb == null ? "835,880,1000" : rgb);
+        if (gain == null && saturation != 1f) gain = new float[]{1f,1f,1f};
+        if (mode == STANDARD) gain[2] *= .94f;
+        if (mode == VIVID) { gain[0] *= .96f; gain[1] *= .975f; }
         if (gain == null && saturation == 1f) return null;
         float[] luma = {0.2126f, 0.7152f, 0.0722f};
         float[] m = new float[16];
@@ -3515,13 +3549,6 @@ public final class IshtarScreen {
             if (Settings.Secure.getString(context.getContentResolver(), RESOLUTION) != null ||
                     Settings.Secure.putInt(context.getContentResolver(), RESOLUTION, 3)) ready = true;
         } catch (RuntimeException unavailable) { Log.w("IshtarScreen", "Resolution setting unavailable"); }
-    }
-    public static float saturation(int mode) {
-        return mode == 307 ? 1.22f : mode == 303 ? 1f : mode == 301 ? 1.04f : 1f;
-    }
-    public static String white(int mode, String rgb) {
-        // A mode change must not replace the user's white calibration.
-        return rgb==null ? "835,880,1000" : rgb;
     }
     public static int[] geometry(int s, int x, int y, int width, int height) {
         // Round the centre first to keep an odd-sized FHD circle centred.
@@ -4472,9 +4499,17 @@ public final class PanelHooks {
                     || ((TwoRegisterInstruction)code.get(last-1)).getRegisterA()!=7
                     || ((TwoRegisterInstruction)code.get(last-1)).getRegisterB()!=6)
                 throw new IllegalStateException("Oplus native profile endpoint shape");
-            // Handle Xiaomi's three UI profiles before the donor sends its
-            // unsupported WCG/render-intent transactions to SurfaceFlinger.
-            // Preserve the original after-transaction fallback as well.
+            // Keep setColorModeExt: it publishes the per-user display_color_mode
+            // that ColorDisplayService reads on later display changes.
+            if (code.get(36).getOpcode()!=Opcode.INVOKE_INTERFACE
+                    || !((ReferenceInstruction)code.get(36)).getReference().toString()
+                        .equals(COLOR+"IColorDisplayServiceExt;->setColorModeExt(I)V")
+                    || ((FiveRegisterInstruction)code.get(36)).getRegisterC()!=3
+                    || ((FiveRegisterInstruction)code.get(36)).getRegisterD()!=2
+                    || code.get(37).getOpcode()!=Opcode.IGET_BOOLEAN
+                    || !((ReferenceInstruction)code.get(37)).getReference().toString()
+                        .equals(COLOR+"feature/OplusFeatureColorMode$QcomColorModeConfig;->mHasSeed:Z"))
+                throw new IllegalStateException("Expected per-user color mode publication before seed");
             body.addInstruction(last,new BuilderInstruction22c(Opcode.IGET_OBJECT,0,6,
                 new ImmutableFieldReference(feature,"mContext","Landroid/content/Context;")));
             body.addInstruction(last+1,IshtarHooks.call(Opcode.INVOKE_STATIC,PANEL,"afterColorMode",
@@ -4507,20 +4542,23 @@ public final class PanelHooks {
     static MutableMethodImplementation managed(MutableMethodImplementation body,String feature,boolean wcg) {
         int self=body.getRegisterCount()-(wcg?4:2);
         if (self<(wcg?1:2) || self>14) throw new IllegalStateException("Xiaomi profile bridge registers");
-        var original=body.newLabelForIndex(0);int i=0;
+        // v0 holds the donor config after publication. v5 is free until
+        // redefined by the original WCG branch; keep fallback registers intact.
+        int i=wcg?0:37, temp=wcg?0:5;
+        var original=body.newLabelForIndex(i);
         if (wcg) {
             // The observer has only v0 free. Leave this and all three
             // proprietary transaction arguments intact on the fallback path.
             body.addInstruction(i++,IshtarHooks.call(Opcode.INVOKE_STATIC,PANEL,"handleWcg",
                 List.of("Ljava/lang/Object;"),"Z",self));
         } else {
-            body.addInstruction(i++,new BuilderInstruction22c(Opcode.IGET_OBJECT,0,self,
+            body.addInstruction(i++,new BuilderInstruction22c(Opcode.IGET_OBJECT,temp,self,
                 new ImmutableFieldReference(feature,"mContext","Landroid/content/Context;")));
             body.addInstruction(i++,IshtarHooks.call(Opcode.INVOKE_STATIC,PANEL,"handleColorMode",
-                List.of("Landroid/content/Context;","I"),"Z",0,self+1));
+                List.of("Landroid/content/Context;","I","Ljava/lang/Object;"),"Z",temp,self+1,self));
         }
-        body.addInstruction(i++,new BuilderInstruction11x(Opcode.MOVE_RESULT,0));
-        body.addInstruction(i++,new BuilderInstruction21t(Opcode.IF_EQZ,0,original));
+        body.addInstruction(i++,new BuilderInstruction11x(Opcode.MOVE_RESULT,temp));
+        body.addInstruction(i++,new BuilderInstruction21t(Opcode.IF_EQZ,temp,original));
         if (!wcg) body.addInstruction(i++,new BuilderInstruction22c(Opcode.IPUT,self+1,self,
             new ImmutableFieldReference(feature,"mCurrentColorMode","I")));
         body.addInstruction(i,new BuilderInstruction10x(Opcode.RETURN_VOID));

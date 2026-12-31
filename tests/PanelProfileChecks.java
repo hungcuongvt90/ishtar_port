@@ -20,19 +20,25 @@ public final class PanelProfileChecks {
         for (int mode=-1;mode<=512;mode++) {
             int mapped=mode==307 || mode==301 || mode==303?0:mode;
             if (IshtarPanel.androidMode(mode)!=mapped) throw new AssertionError(mode);
-            float saturation=mode==307?1.22f:mode==303?1f:mode==301?1.04f:1f;
-            float[] baseline=new float[]{.925f,.955f,1f};
-            check(mode,"925,955,1000",baseline,saturation);
-            check(mode,"905,960,980",new float[]{.905f,.960f,.980f},saturation);
+            if(mode==301 || mode==307) continue;
+            check(mode,"925,955,1000",new float[]{.925f,.955f,1f},1f);
+            check(mode,"905,960,980",new float[]{.905f,.960f,.980f},1f);
         }
-        for(String bad:new String[]{null,"","-1,0,1","925,955,1001","800,800,799","809,809,809,0","800,abc,900","925,955,"}) {
-            float[] fallback=bad==null?new float[]{.835f,.880f,1f}:new float[]{1,1,1};
-            check(301,bad,fallback,1.04f);
-            check(307,bad,fallback,1.22f);
+        check(301,"820,865,1000",new float[]{.820f,.865f,.940f},.92f);
+        check(303,"820,865,1000",new float[]{.820f,.865f,1f},1f);
+        check(307,"820,865,1000",new float[]{.7872f,.843375f,1f},1.16f);
+        check(301,"800,800,800",new float[]{.800f,.800f,.752f},.92f);
+        check(307,"800,800,800",new float[]{.768f,.780f,.800f},1.16f);
+        check(301,null,new float[]{.835f,.880f,.94f},.92f);
+        check(303,null,new float[]{.835f,.880f,1f},1f);
+        check(307,null,new float[]{.8016f,.858f,1f},1.16f);
+        for(String bad:new String[]{"","-1,0,1","925,955,1001","800,800,799","809,809,809,0","800,abc,900","925,955,"}) {
+            check(301,bad,new float[]{1f,1f,.94f},.92f);
+            check(307,bad,new float[]{.96f,.975f,1f},1.16f);
         }
         if(!Arrays.equals(IshtarScreen.geometry(246,597,2418,1440,3200),new int[]{246,597,2418}) ||
            !Arrays.equals(IshtarScreen.geometry(246,597,2418,1080,2400),new int[]{185,448,1813}) ||
            !Arrays.equals(IshtarScreen.geometry(246,597,2418,1080,2160),new int[]{246,597,2418})) throw new AssertionError("geometry");
-        System.out.println("All V16 panel transforms, bounds, manual RGB, QHD and FHD geometry passed");
+        System.out.println("All panel transforms, bounds, manual RGB, QHD and FHD geometry passed");
     }
 }

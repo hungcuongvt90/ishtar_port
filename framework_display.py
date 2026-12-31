@@ -39,8 +39,6 @@ def helpers(work):
     stubs['android/hardware/SensorEvent.java']='package android.hardware; public class SensorEvent { public Sensor sensor; public float[] values; public long timestamp; public int accuracy; public SensorEvent(Sensor s,int a,long t,float[] data) {} }'
     stubs['DisplayTransformManager.java']='package com.android.server.display.color; public class DisplayTransformManager {public void setColorMatrix(int level, float[] matrix) {} public boolean setColorMode(int mode,float[] night,float[] dim,int gamut) {return true;} public float[] getColorMatrix(int level) {return null;} }'
     panel=source_text('IshtarPanel.java')
-    panel=change(panel,'mode == VIVID ? 1.10f : mode == NATURAL ? 1.04f : 1f','com.android.server.IshtarScreen.saturation(mode)')
-    panel=change(panel,'float[] gain = gains(rgb);','float[] gain = gains(com.android.server.IshtarScreen.white(mode,rgb));')
     panel=change(panel,'String rgb = null;', 'com.android.server.IshtarScreen.seed(context); String rgb = null;')
     stubs['IshtarPanel.java']=panel
     stubs['IshtarFodEngine.java']=change(source_text('IshtarFodEngine.java'),'return new int[]{size[0], position[0], position[1]};','return IshtarScreen.indicator(size[0],position[0],position[1]);')

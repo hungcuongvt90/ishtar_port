@@ -10,8 +10,7 @@ import test_recovery_verified
 import recovery_display as archive
 import system_display as system
 from framework import android_jar
-from framework_display import change
-from java_sources import source_path, source_text
+from java_sources import source_path
 
 
 class ReleaseTests(test_recovery_verified.RecoveryVerifiedTests):
@@ -94,12 +93,8 @@ class DisplayIntegrationTests(TestCase):
             tmp=Path(td)
             (tmp/'DisplayTransformManager.java').write_text('package com.android.server.display.color; class DisplayTransformManager { public void setColorMatrix(int level,float[] matrix) {} public boolean setColorMode(int mode,float[] night,float[] dim,int gamut) {return true;} }')
             (tmp/'ActivityThread.java').write_text('package android.app; public class ActivityThread {public static native Application currentApplication();}')
-            src=source_text('IshtarPanel.java')
-            src=change(src,'mode == VIVID ? 1.10f : mode == NATURAL ? 1.04f : 1f','com.android.server.IshtarScreen.saturation(mode)')
-            src=change(src,'float[] gain = gains(rgb);','float[] gain = gains(com.android.server.IshtarScreen.white(mode,rgb));')
-            (tmp/'IshtarPanel.java').write_text(src)
             subprocess.run(['javac','--release','8','-Xlint:-options','-cp',android_jar(),'-d',tmp,
-                            *tmp.glob('*.java'),source_path('IshtarMotion.java', tmp),source_path('IshtarScreen.java', tmp),
+                            *tmp.glob('*.java'),source_path('IshtarPanel.java', tmp),source_path('IshtarMotion.java', tmp),source_path('IshtarScreen.java', tmp),
                             here/'MotionChecks.java',here/'PanelProfileChecks.java'],check=True)
             for test in ['android.hardware.MotionChecks','com.android.server.display.color.PanelProfileChecks']:
                 subprocess.run(['java','-cp',str(tmp)+':'+str(android_jar()),test],check=True)
